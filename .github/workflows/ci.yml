@@ -346,5 +346,16 @@ jobs:
           plutil -p "$P" | grep -q '"AWAppIdentifierPrefix" => "$(AppIdentifierPrefix)"'
           grep -n "Ws1SdkHybrid" platforms/ios/Podfile
       - name: Build the app for the simulator
-        working-directory: app
-        run: cordova build ios --emulator --no-telemetry
+        working-directory: app/platforms/ios
+        # xcodebuild with a generic destination: cordova build --emulator picks a named simulator,
+        # which may have no runtime installed on the runner image.
+        run: |
+          WS=$(ls -d *.xcworkspace | head -n 1)
+          xcodebuild -workspace "$WS" -scheme "${WS%.xcworkspace}" -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 50
+          status=${PIPESTATUS[0]}
+          [ "$status" -eq 0 ] || exit "$status"
+          ls build/Build/Products/Debug-iphonesimulator/*.app/Frameworks
+          test -d build/Build/Products/Debug-iphonesimulator/*.app/Frameworks/AWSDK.framework
+          test -d build/Build/Products/Debug-iphonesimulator/*.app/Frameworks/fips.framework
