@@ -5,7 +5,8 @@
  *   apply from: '../../node_modules/ws1-sdk-hybrid/android/ws1-app.gradle'
  *
  * Excludes the duplicate META-INF files of the netty jars that the Workspace ONE SDK's
- * tunnel library brings, and picks one of the libc++_shared.so copies that several SDK
+ * tunnel library brings, and picks one copy of the native libraries (libc++_shared, OpenSSL)
+ * that several SDK
  * modules ship (a library's packaging options do not reach the app). Cordova
  * applies the same settings automatically.
  */
