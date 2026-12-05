@@ -1,0 +1,47 @@
+name: SDK introspection
+
+# Prints the public API of the vendored Workspace ONE Android SDK and the dependency
+# tree it brings on its own. Runs when the SDK version or this tooling changes.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - android/ws1-sdk.json
+      - scripts/sdk-introspect.sh
+      - .github/workflows/sdk-introspect.yml
+
+permissions:
+  contents: read
+
+jobs:
+  introspect:
+    runs-on: ubuntu-latest
+    env:
+      WS1_GITHUB_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Vendor the SDK
+        run: npm run vendor:android
+      - name: Vendor manifest
+        run: cat android/maven-repo/ws1-vendor-manifest.json
+      - name: Public API of the classes the wrapper uses
+        run: scripts/sdk-introspect.sh
+      - name: Runtime dependencies brought by the SDK alone (no extras)
+        run: >
+          gradle -p android dependencies --configuration releaseRuntimeClasspath
+          -Pws1.repository=vendored -Pws1.skipExtraDependencies=true
+      - name: Runtime dependencies with the extras from ws1-sdk.json
+        run: gradle -p android dependencies --configuration releaseRuntimeClasspath -Pws1.repository=vendored

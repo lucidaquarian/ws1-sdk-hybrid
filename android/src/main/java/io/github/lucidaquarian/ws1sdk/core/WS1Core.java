@@ -2,15 +2,22 @@ package io.github.lucidaquarian.ws1sdk.core;
 
 import android.app.Activity;
 
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 /**
- * Runtime-independent access to the Workspace ONE Android SDK, used by both the
- * Capacitor and the Cordova adapters.
+ * Runtime-independent access to the Workspace ONE Android SDK, shared by the Capacitor and
+ * the Cordova adapters.
  *
- * Phase 1 scaffold: every SDK call fails with NOT_IMPLEMENTED. Phase 2 adds the
- * implementation on SDKManager / SDKContextManager / PushNotificationManager /
- * UriOpenerFactory.
+ * <p>The SDK itself is reached through a {@link WS1Backend}, which Ws1Application installs
+ * when the process starts. Getters may block (IPC to the Hub app), so adapters call them off
+ * the main thread. Session actions go to the {@link WS1Session} of the current activity.
  */
 public final class WS1Core {
     /** Result callback for asynchronous operations. */
@@ -20,11 +27,29 @@ public final class WS1Core {
         void onError(WS1Exception error);
     }
 
-    private static final WS1Core INSTANCE = new WS1Core();
+    static final String NO_BACKEND_MESSAGE =
+            "The Workspace ONE SDK is not set up in this app: the Application class must be "
+                    + "io.github.lucidaquarian.ws1sdk.Ws1Application or extend it (see the ws1-sdk-hybrid README)";
+
+    private static final WS1Core INSTANCE = new WS1Core(Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "ws1-sdk-hybrid");
+        t.setDaemon(true);
+        return t;
+    }));
 
     private final WS1EventHub events = new WS1EventHub();
+    private final Executor executor;
+    private final Object lock = new Object();
+    private final List<Callback<Void>> pendingInit = new ArrayList<>();
 
-    private WS1Core() {}
+    private volatile WS1Backend backend;
+    private volatile WS1Session session;
+    private boolean started;
+    private boolean ready;
+
+    WS1Core(Executor executor) {
+        this.executor = executor;
+    }
 
     public static WS1Core getInstance() {
         return INSTANCE;
@@ -34,62 +59,218 @@ public final class WS1Core {
         return events;
     }
 
-    public void initialize(Activity activity, Callback<Void> callback) {
-        callback.onError(WS1Exception.notImplemented("initialize"));
+    /** Installed by Ws1Application. */
+    public void setBackend(WS1Backend backend) {
+        this.backend = backend;
+    }
+
+    /** Set by the activity lifecycle bridge of the current activity. */
+    public void setSession(WS1Session session) {
+        this.session = session;
+    }
+
+    /** Clears the session only if it is still the given one (an older activity being destroyed). */
+    public void clearSession(WS1Session expected) {
+        if (session == expected) session = null;
+    }
+
+    // --- initialization ----------------------------------------------------------------------
+
+    /**
+     * Connects to the SDK and completes once the SDK flow (enrollment check, login, settings)
+     * has finished: succeeds with initSuccess, fails with initFailure. Safe to call repeatedly.
+     */
+    public void initialize(Callback<Void> callback) {
+        executor.execute(() -> {
+            WS1Exception failure = null;
+            boolean done;
+            synchronized (lock) {
+                try {
+                    ensureStartedLocked();
+                } catch (WS1Exception e) {
+                    failure = e;
+                }
+                if (failure == null && !ready && backend.isReady()) markReadyLocked();
+                done = failure != null || ready;
+                if (!done) pendingInit.add(callback);
+            }
+            if (failure != null) callback.onError(failure);
+            else if (done) callback.onSuccess(null);
+        });
+    }
+
+    /**
+     * Called by the lifecycle bridge once the SDK flow has completed and the app's own
+     * activity is in the foreground.
+     */
+    public void notifyReady() {
+        List<Callback<Void>> waiting;
+        synchronized (lock) {
+            if (ready) return;
+            markReadyLocked();
+            waiting = drainPendingLocked();
+        }
+        for (Callback<Void> cb : waiting) cb.onSuccess(null);
+    }
+
+    /** Called by the lifecycle bridge when the SDK flow failed (not enrolled, blocked, ...). */
+    public void notifyInitFailure(String reason) {
+        List<Callback<Void>> waiting;
+        synchronized (lock) {
+            waiting = drainPendingLocked();
+        }
+        events.emit("initFailure", reasonPayload(reason));
+        WS1Exception e = new WS1Exception(WS1ErrorCode.SDK_ERROR, reason == null ? "SDK initialization failed" : reason);
+        for (Callback<Void> cb : waiting) cb.onError(e);
+    }
+
+    public boolean isReady() {
+        synchronized (lock) {
+            return ready;
+        }
+    }
+
+    private void markReadyLocked() {
+        ready = true;
+        events.emit("initSuccess", Collections.emptyMap());
+    }
+
+    private List<Callback<Void>> drainPendingLocked() {
+        List<Callback<Void>> out = new ArrayList<>(pendingInit);
+        pendingInit.clear();
+        return out;
+    }
+
+    private void ensureStartedLocked() throws WS1Exception {
+        if (started) return;
+        WS1Backend b = backend;
+        if (b == null) throw new WS1Exception(WS1ErrorCode.UNAVAILABLE, NO_BACKEND_MESSAGE);
+        try {
+            b.start();
+            started = true;
+        } catch (Exception e) {
+            // Not cached: the Hub may be installed or the device enrolled later in this process.
+            String reason = messageOf(e);
+            events.emit("initFailure", reasonPayload(reason));
+            throw new WS1Exception(WS1ErrorCode.SDK_ERROR, reason);
+        }
+    }
+
+    private WS1Backend startedBackend() throws WS1Exception {
+        synchronized (lock) {
+            ensureStartedLocked();
+            return backend;
+        }
+    }
+
+    // --- events from the lifecycle bridge ----------------------------------------------------
+
+    public void emitLock() {
+        events.emit("lock", Collections.emptyMap());
+    }
+
+    public void emitUnlock() {
+        events.emit("unlock", Collections.emptyMap());
+    }
+
+    public void emitWipe() {
+        events.emit("wipe", Collections.emptyMap());
+    }
+
+    public void emitStopNetworkActivity(int status) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("status", status);
+        events.emit("stopNetworkActivity", data);
+    }
+
+    public void emitResumeNetworkActivity() {
+        events.emit("resumeNetworkActivity", Collections.emptyMap());
+    }
+
+    // --- SDK calls ---------------------------------------------------------------------------
+
+    private interface SdkCall<T> {
+        T call(WS1Backend b) throws Exception;
+    }
+
+    private <T> T sdk(SdkCall<T> call) throws WS1Exception {
+        WS1Backend b = startedBackend();
+        try {
+            return call.call(b);
+        } catch (WS1Exception e) {
+            throw e;
+        } catch (Exception e) {
+            throw new WS1Exception(WS1ErrorCode.SDK_ERROR, messageOf(e));
+        }
     }
 
     public String getGroupId() throws WS1Exception {
-        throw WS1Exception.notImplemented("getGroupId");
+        return sdk(WS1Backend::getGroupId);
     }
 
     public String getUsername() throws WS1Exception {
-        throw WS1Exception.notImplemented("getUsername");
+        return sdk(WS1Backend::getUsername);
     }
 
     public String getServerName() throws WS1Exception {
-        throw WS1Exception.notImplemented("getServerName");
+        return sdk(WS1Backend::getServerName);
     }
 
     public boolean allowCopyPaste() throws WS1Exception {
-        throw WS1Exception.notImplemented("allowCopyPaste");
+        return sdk(WS1Backend::allowCopyPaste);
     }
 
     public boolean allowOffline() throws WS1Exception {
-        throw WS1Exception.notImplemented("allowOffline");
+        return sdk(WS1Backend::allowOffline);
     }
 
     public boolean restrictDocumentToApps() throws WS1Exception {
-        throw WS1Exception.notImplemented("restrictDocumentToApps");
+        return sdk(WS1Backend::restrictDocumentToApps);
     }
 
     public List<String> getAllowedApplications() throws WS1Exception {
-        throw WS1Exception.notImplemented("getAllowedApplications");
+        List<String> apps = sdk(WS1Backend::getAllowedApplications);
+        return apps == null ? Collections.emptyList() : apps;
     }
 
     public String getCustomSettings() throws WS1Exception {
-        throw WS1Exception.notImplemented("getCustomSettings");
+        return sdk(WS1Backend::getCustomSettings);
     }
 
     public boolean isCompromised() throws WS1Exception {
-        throw WS1Exception.notImplemented("isCompromised");
+        return sdk(WS1Backend::isCompromised);
     }
 
     public boolean isCompliant() throws WS1Exception {
-        throw WS1Exception.notImplemented("isCompliant");
+        return sdk(WS1Backend::isCompliant);
     }
 
     public boolean isEnrolled() throws WS1Exception {
-        throw WS1Exception.notImplemented("isEnrolled");
+        return sdk(WS1Backend::isEnrolled);
     }
 
     public void registerPushToken(String token) throws WS1Exception {
         requireNonEmpty(token, "token");
-        throw WS1Exception.notImplemented("registerPushToken");
+        sdk(b -> {
+            b.registerPushToken(token);
+            return null;
+        });
     }
 
+    /** Opens a local file (plain path or file:// URL) through the SDK's DLP-aware opener. */
     public void openFile(Activity activity, String path) throws WS1Exception {
         requireNonEmpty(path, "path");
-        throw WS1Exception.notImplemented("openFile");
+        String local = path.startsWith("file://") ? path.substring("file://".length()) : path;
+        if (!new File(local).isFile()) {
+            throw new WS1Exception(WS1ErrorCode.FILE_NOT_FOUND, "No file at " + path);
+        }
+        if (activity == null) {
+            throw new WS1Exception(WS1ErrorCode.NOT_INITIALIZED, "openFile needs the app's activity to be running");
+        }
+        sdk(b -> {
+            b.openFile(activity, local);
+            return null;
+        });
     }
 
     /** loadURL is an iOS-only SDK feature. */
@@ -99,24 +280,66 @@ public final class WS1Core {
 
     public String encrypt(String data) throws WS1Exception {
         if (data == null) throw new WS1Exception(WS1ErrorCode.INVALID_ARGUMENT, "'data' must be a string");
-        throw WS1Exception.notImplemented("encrypt");
+        requireReady("encrypt");
+        return sdk(b -> b.encrypt(data));
     }
 
     public String decrypt(String data) throws WS1Exception {
         if (data == null) throw new WS1Exception(WS1ErrorCode.INVALID_ARGUMENT, "'data' must be a string");
-        throw WS1Exception.notImplemented("decrypt");
+        requireReady("decrypt");
+        return sdk(b -> b.decrypt(data));
     }
 
-    public void logout(Activity activity) throws WS1Exception {
-        throw WS1Exception.notImplemented("logout");
+    // --- session actions ---------------------------------------------------------------------
+
+    public void logout() throws WS1Exception {
+        requireSession("logout").logout();
     }
 
-    public void changePasscode(Activity activity) throws WS1Exception {
-        throw WS1Exception.notImplemented("changePasscode");
+    public void changePasscode() throws WS1Exception {
+        requireSession("changePasscode").changePasscode();
     }
 
-    public void lockSession(Activity activity) throws WS1Exception {
-        throw WS1Exception.notImplemented("lockSession");
+    public void lockSession() throws WS1Exception {
+        requireSession("lockSession").lockSession();
+    }
+
+    private WS1Session requireSession(String method) throws WS1Exception {
+        if (backend == null) throw new WS1Exception(WS1ErrorCode.UNAVAILABLE, NO_BACKEND_MESSAGE);
+        WS1Session s = session;
+        if (s == null) {
+            throw new WS1Exception(WS1ErrorCode.NOT_INITIALIZED, method + " needs the app's activity to be running");
+        }
+        return s;
+    }
+
+    private void requireReady(String method) throws WS1Exception {
+        if (backend == null) throw new WS1Exception(WS1ErrorCode.UNAVAILABLE, NO_BACKEND_MESSAGE);
+        if (!isReady()) {
+            throw new WS1Exception(WS1ErrorCode.NOT_INITIALIZED, method + " is available after initSuccess");
+        }
+    }
+
+    // --- helpers -----------------------------------------------------------------------------
+
+    private static Map<String, Object> reasonPayload(String reason) {
+        Map<String, Object> data = new HashMap<>();
+        if (reason != null) data.put("reason", reason);
+        return data;
+    }
+
+    static String messageOf(Throwable e) {
+        String m = e.getMessage();
+        if (m == null || m.isEmpty()) {
+            // AirWatchSDKException carries a status code instead of a message.
+            try {
+                Object code = e.getClass().getMethod("getErrorCode").invoke(e);
+                if (code != null) m = code.toString();
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // Not an AirWatchSDKException.
+            }
+        }
+        return (m == null || m.isEmpty()) ? e.getClass().getSimpleName() : m;
     }
 
     private static void requireNonEmpty(String value, String name) throws WS1Exception {

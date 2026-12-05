@@ -8,6 +8,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import io.github.lucidaquarian.ws1sdk.core.WS1Core;
+import io.github.lucidaquarian.ws1sdk.core.WS1ErrorCode;
 import io.github.lucidaquarian.ws1sdk.core.WS1EventSink;
 import io.github.lucidaquarian.ws1sdk.core.WS1Exception;
 
@@ -50,6 +51,8 @@ public class WS1SdkPlugin extends Plugin {
             op.run();
         } catch (WS1Exception e) {
             reject(call, e);
+        } catch (RuntimeException e) {
+            reject(call, new WS1Exception(WS1ErrorCode.SDK_ERROR, String.valueOf(e.getMessage()), e));
         }
     }
 
@@ -61,7 +64,7 @@ public class WS1SdkPlugin extends Plugin {
 
     @PluginMethod
     public void initialize(PluginCall call) {
-        core.initialize(getActivity(), new WS1Core.Callback<Void>() {
+        core.initialize(new WS1Core.Callback<Void>() {
             @Override
             public void onSuccess(Void value) {
                 call.resolve();
@@ -170,7 +173,7 @@ public class WS1SdkPlugin extends Plugin {
     @PluginMethod
     public void logout(PluginCall call) {
         guard(call, () -> {
-            core.logout(getActivity());
+            core.logout();
             call.resolve();
         });
     }
@@ -178,7 +181,7 @@ public class WS1SdkPlugin extends Plugin {
     @PluginMethod
     public void changePasscode(PluginCall call) {
         guard(call, () -> {
-            core.changePasscode(getActivity());
+            core.changePasscode();
             call.resolve();
         });
     }
@@ -186,7 +189,7 @@ public class WS1SdkPlugin extends Plugin {
     @PluginMethod
     public void lockSession(PluginCall call) {
         guard(call, () -> {
-            core.lockSession(getActivity());
+            core.lockSession();
             call.resolve();
         });
     }

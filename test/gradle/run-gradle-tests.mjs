@@ -241,7 +241,7 @@ test('excludes from ws1-sdk.json are applied', () => {
   const dir = makeProject({ vendored: '1.0.0' });
   const manifest = path.join(dir, 'plugin/android/ws1-sdk.json');
   const m = JSON.parse(fs.readFileSync(manifest, 'utf8'));
-  m.sdk[0].excludes = [{ group: 'androidx.work', module: 'work-runtime-ktx' }];
+  m.sdk[0].excludes = [{ group: 'androidx.work', module: 'work-runtime-ktx' }, { group: 'com.android.support' }];
   fs.writeFileSync(manifest, JSON.stringify(m));
   fs.appendFileSync(
     path.join(dir, 'build.gradle'),
@@ -254,6 +254,8 @@ tasks.register('printExcludes') {
   const r = gradle(dir, ['printExcludes', ...NO_GH]);
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /EX:androidx\.work:work-runtime-ktx/);
+  // An exclude without a module removes the whole group.
+  assert.match(r.out, /EX:com\.android\.support:null/);
 });
 
 test('ws1.skipSdk adds no repositories or dependencies', () => {
@@ -261,4 +263,27 @@ test('ws1.skipSdk adds no repositories or dependencies', () => {
   const r = gradle(dir, ['printClasspath', '-Pws1.skipSdk=true']);
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /CP:/);
+});
+
+test('ws1.skipExtraDependencies adds only the SDK', () => {
+  const dir = makeProject({ vendored: '1.0.0' });
+  const manifest = path.join(dir, 'plugin/android/ws1-sdk.json');
+  const m = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+  m.extra = ['org.example:extra-lib:1.0'];
+  fs.writeFileSync(manifest, JSON.stringify(m));
+  fs.appendFileSync(
+    path.join(dir, 'build.gradle'),
+    `
+tasks.register('printDeps') {
+  def deps = configurations.implementation.dependencies
+  doLast { deps.each { println "DEP:" + it.group + ":" + it.name } }
+}`,
+  );
+  const withExtras = gradle(dir, ['printDeps', ...NO_GH]);
+  assert.equal(withExtras.code, 0, withExtras.out);
+  assert.match(withExtras.out, /DEP:org\.example:extra-lib/);
+  const without = gradle(dir, ['printDeps', ...NO_GH, '-Pws1.skipExtraDependencies=true']);
+  assert.equal(without.code, 0, without.out);
+  assert.match(without.out, /DEP:com\.airwatch\.android:fake/);
+  assert.doesNotMatch(without.out, /extra-lib/);
 });

@@ -6,7 +6,10 @@ Unofficial Capacitor and Cordova wrapper for the Omnissa Workspace ONE SDK. Publ
 
 ## Status
 
-Phase 1 (scaffold) is done. The JavaScript API, the packaging for both runtimes and the Android dependency resolution are in place. **The native SDK calls are stubs**: every method rejects with `NOT_IMPLEMENTED`, except `loadURL` on Android, which rejects with `UNSUPPORTED_PLATFORM`. Android is phase 2 and iOS is phase 3. See [docs/ASSESSMENT.md](docs/ASSESSMENT.md) and [docs/plans](docs/plans).
+- **Android (phase 2):** implemented on Workspace ONE SDK 25.02.1. CI builds it against the real SDK; it has not been tested on a device yet.
+- **iOS (phase 3):** not started. Every method rejects with `NOT_IMPLEMENTED`.
+
+See [docs/ASSESSMENT.md](docs/ASSESSMENT.md) and [docs/plans](docs/plans).
 
 | Runtime | Supported versions |
 |---|---|
@@ -33,7 +36,53 @@ Cordova:
 cordova plugin add ws1-sdk-hybrid
 ```
 
-**Android minSdk:** the Workspace ONE SDK needs API 26. Capacitor 7 apps default to 23, so set `minSdkVersion = 26` in `android/variables.gradle`.
+**Android minSdk:** the Workspace ONE SDK needs API 26. Raise it if your app is lower:
+
+- Capacitor: `minSdkVersion = 26` in `android/variables.gradle` (Capacitor 7 defaults to 23).
+- Cordova: `<preference name="android-minSdkVersion" value="26" />` in `config.xml`.
+
+### Android app setup
+
+The SDK runs its enrollment check, login, passcode lock and inactivity timeout through the app's `Application` class and main activity.
+
+**Capacitor:** three one-line changes in your Android project.
+
+1. In `android/app/src/main/AndroidManifest.xml`, set the application class and turn off backups (the SDK requires `allowBackup="false"`, and Capacitor's template sets it to `true`):
+
+   ```xml
+   <application
+       android:name="io.github.lucidaquarian.ws1sdk.Ws1Application"
+       android:allowBackup="false"
+       ...>
+   ```
+
+   If you already have an `Application` class, make it extend `io.github.lucidaquarian.ws1sdk.Ws1Application` instead.
+
+2. Make `MainActivity` extend `Ws1BridgeActivity` instead of `BridgeActivity`:
+
+   ```java
+   public class MainActivity extends io.github.lucidaquarian.ws1sdk.Ws1BridgeActivity {}
+   ```
+
+3. At the end of `android/app/build.gradle`, apply the app settings. They exclude duplicate `META-INF` files from the netty jars that the SDK's tunnel library brings:
+
+   ```groovy
+   apply from: '../../node_modules/ws1-sdk-hybrid/android/ws1-app.gradle'
+   ```
+
+The `capacitor-app` CI job builds a Capacitor 7 and a Capacitor 9 app with exactly these steps.
+
+**Cordova:** nothing to do. The plugin sets the application class in the manifest and the packaging excludes, raises `compileSdk` to 35 if it is lower (cordova-android 13 defaults to 34; the SDK needs 35), and an `after_prepare` hook makes the generated `MainActivity` extend `Ws1CordovaActivity`. If your `MainActivity` extends something other than `CordovaActivity`, the hook leaves it alone and prints a warning; extend `io.github.lucidaquarian.ws1sdk.cordova.Ws1CordovaActivity` yourself.
+
+If the application class is missing, every call rejects with `UNAVAILABLE` and a message pointing here.
+
+### Android behaviour
+
+- On launch, the SDK shows its own splash and login screens when needed, then returns to `MainActivity`. `initialize()` resolves, and `initSuccess` fires, once that flow has finished.
+- `lock` fires on the SDK's inactivity timeout and on `lockSession()`. `unlock` fires when the user is back in the app with a valid session. `wipe` fires when the console sends a clear command.
+- `allowCopyPaste` and `restrictDocumentToApps` come from the profile's Data Loss Prevention settings (copy/paste is allowed and documents are unrestricted when DLP is off). `allowOffline` comes from the offline access settings.
+- `encrypt` / `decrypt` use the SDK's key manager and need `initSuccess` first.
+- `stopNetworkActivity` / `resumeNetworkActivity` and `loadURL` are iOS only; on Android the SDK enforces offline access itself.
 
 ## Usage
 
@@ -60,6 +109,23 @@ try {
 ```
 
 Every method returns a Promise and fails with a `WS1Error` (`code`, `message`). Events emitted before a listener exists, such as `initSuccess`, are buffered and delivered to the first listener. The full API is in [src/definitions.ts](src/definitions.ts).
+
+### Compatibility with `ws1-sdk-cordova-plugin`
+
+Apps written against `window.plugins.airwatch` (the upstream plugin's callback API) can keep that code:
+
+- **Cordova:** `window.plugins.airwatch` is installed automatically next to `window.WS1Sdk`.
+- **Capacitor:** call `installAirwatchCompat()` once at startup.
+
+```ts
+import { installAirwatchCompat } from 'ws1-sdk-hybrid';
+installAirwatchCompat(); // sets window.plugins.airwatch
+
+window.plugins.airwatch.setSDKEventListener((event, data) => { /* initSuccess, lock, wipe, … */ });
+window.plugins.airwatch.username((name) => console.log(name), (err) => console.error(err));
+```
+
+`setSDKEventListener` subscribes to every event and starts the SDK. `openFile` failures report `1` (no path) or `2` (file not found), as upstream. Both APIs share one native event channel, so they can be used side by side while migrating.
 
 ## Android: where the SDK comes from
 

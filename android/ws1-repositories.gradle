@@ -23,6 +23,7 @@
  *   ws1.useGhCli          use `gh auth token` as a last resort         (default true)
  *   ws1.ghCliPath         path to the gh executable                    WS1_GH_CLI      (default gh)
  *   ws1.skipSdk           true: add no repositories or SDK dependencies WS1_SKIP_SDK
+ *   ws1.skipExtraDependencies  true: add only the SDK, not the 'extra' list (diagnostics)
  *                         (only for compiling the wrapper itself without the SDK, e.g. in CI)
  * Legacy github.user / github.token (from ws1-sdk-cordova-plugin) are honoured, and so
  * are GITHUB_ACTOR / GITHUB_TOKEN in CI. The generic USERNAME and TOKEN environment
@@ -48,7 +49,7 @@ def ws1Setting = { String prop, String env ->
 
 if ((ws1Setting('ws1.skipSdk', 'WS1_SKIP_SDK') ?: 'false') == 'true') {
     project.logger.warn('ws1-sdk-hybrid: ws1.skipSdk=true, the Workspace ONE SDK is NOT added to this build.')
-    project.ext.ws1Sdk = [version: null, vendoredVersion: null, sources: [], githubTokenSource: null]
+    project.ext.ws1Sdk = [packagingExcludes: [], version: null, vendoredVersion: null, sources: [], githubTokenSource: null]
     return
 }
 
@@ -185,15 +186,32 @@ if ((project.findProperty('ws1ApplyRepositoriesToAllProjects') ?: false) as bool
 def configurationName = (project.findProperty('ws1DependencyConfiguration') ?: 'implementation').toString()
 def addDep = { String notation, List excludes ->
     project.dependencies.add(configurationName, notation) { dep ->
-        (excludes ?: []).each { ex -> dep.exclude(group: ex.group, module: ex.module) }
+        // An exclude without "module" removes the whole group.
+        (excludes ?: []).each { ex -> dep.exclude(ex.module ? [group: ex.group, module: ex.module] : [group: ex.group]) }
     }
 }
 ws1Manifest.sdk.each { entry -> addDep("${entry.notation}:${sdkVersion}".toString(), entry.excludes) }
-ws1Manifest.extra.each { entry ->
+def skipExtras = (ws1Setting('ws1.skipExtraDependencies', null) ?: 'false') == 'true'
+(skipExtras ? [] : ws1Manifest.extra).each { entry ->
     if (entry instanceof String) addDep(entry, null) else addDep(entry.notation, entry.excludes)
 }
 
+// --- packaging ---------------------------------------------------------------------------------
+// The SDK's tunnel library brings netty, whose jars share META-INF files. AGP fails on such
+// duplicates in the app module. Applied automatically when this script runs in the app module
+// (Cordova); Capacitor apps apply ws1-app.gradle in app/build.gradle (see the README), because a
+// library's packaging options do not reach the app.
+// Several SDK modules ship their own copies of libc++_shared.so and of OpenSSL
+// (libcrypto / libssl, same version); any copy works.
+def packagingExcludes = (ws1Manifest.packagingExcludes ?: []) as List<String>
+def packagingPickFirsts = (ws1Manifest.packagingPickFirsts ?: []) as List<String>
+project.pluginManager.withPlugin('com.android.application') {
+    project.android.packaging.resources.excludes.addAll(packagingExcludes)
+    project.android.packaging.jniLibs.pickFirsts.addAll(packagingPickFirsts)
+}
+
 project.ext.ws1Sdk = [
+    packagingExcludes: packagingExcludes,
     version          : sdkVersion,
     vendoredVersion  : vendoredVersion,
     sources          : sources,
@@ -211,6 +229,7 @@ if (project.tasks.findByName('ws1Info') == null) {
             println "Vendored SDK version:      ${info.vendoredVersion ?: 'none'}"
             println "Repository sources:        ${info.sources.join(', ')}"
             if (info.githubTokenSource) println "GitHub token from:         ${info.githubTokenSource}"
+            println "App packaging excludes:    ${info.packagingExcludes.join(', ')}"
         }
     }
 }

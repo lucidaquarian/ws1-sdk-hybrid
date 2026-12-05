@@ -64,6 +64,13 @@ repositories {
 ext.ws1ApplyRepositoriesToAllProjects = true
 apply from: 'ws1-repositories.gradle'
 
+// Classes that use the SDK API (backend, Ws1Application, activity bridge). Left out only
+// when ws1.skipSdk=true, which compiles the SDK-independent part of the wrapper.
+if (project.ext.ws1Sdk.version != null) {
+    android.sourceSets.main.java.srcDir 'src/sdk/java'
+    android.sourceSets.main.java.srcDir 'src/sdk-capacitor/java'
+}
+
 dependencies {
     implementation project(':capacitor-android')
     // Plugin.getActivity() returns an AppCompatActivity; capacitor-android does not export AppCompat.
