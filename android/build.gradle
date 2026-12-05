@@ -1,6 +1,14 @@
 // Capacitor Android library for ws1-sdk-wrapper (Capacitor 7, 8 and 9).
 // In an app, the app's own Android Gradle Plugin version is used; the buildscript
 // below only matters for the standalone build (CI). Override it with -Pws1.agpVersion.
+// Standalone build (this module is the root project, as in CI): define the variables a
+// Capacitor app normally sets in variables.gradle, so capacitor-android sees integers.
+if (rootProject == project) {
+    ext.compileSdkVersion = (project.findProperty('ws1.compileSdk') ?: 35) as int
+    ext.targetSdkVersion = 35
+    ext.minSdkVersion = 26
+}
+
 ext {
     junitVersion = project.hasProperty('junitVersion') ? rootProject.ext.junitVersion : '4.13.2'
     androidxAppCompatVersion = project.hasProperty('androidxAppCompatVersion') ? rootProject.ext.androidxAppCompatVersion : '1.7.0'
