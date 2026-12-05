@@ -130,7 +130,13 @@ export class CordovaWS1Sdk implements WS1SdkPlugin {
     const queued = this.pending.get(eventName);
     if (queued) {
       this.pending.delete(eventName);
-      for (const payload of queued) fn(payload as WS1EventMap[E]);
+      for (const payload of queued) {
+        try {
+          fn(payload as WS1EventMap[E]);
+        } catch (err) {
+          console.error(`[ws1-sdk-hybrid] listener for '${eventName}' threw`, err);
+        }
+      }
     }
     return {
       remove: async () => {

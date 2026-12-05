@@ -125,10 +125,16 @@ describe('Swift package and podspec', () => {
   });
 
   it('use the same SDK version everywhere', () => {
-    const spm = /iOS-WorkspaceONE-SDK\.git", from: "([\d.]+)"/.exec(read('Package.swift'))[1];
+    // Pinned exactly, as the pods are: another SDK release can change the API.
+    const spm = /iOS-WorkspaceONE-SDK\.git", exact: "([\d.]+)"/.exec(read('Package.swift'))[1];
     expect(read('Ws1SdkHybrid.podspec')).toContain(`'Ws1SdkHybridAWSDK', '${spm}'`);
     expect(read('ios/pods/Ws1SdkHybridAWSDK.podspec')).toContain(`s.version = '${spm}'`);
     expect(read('ios/pods/Ws1SdkHybridCrypto.podspec')).toContain(`s.version = '${spm}'`);
+  });
+
+  it('give plugin.xml the package version', () => {
+    const version = JSON.parse(read('package.json')).version;
+    expect(read('plugin.xml')).toMatch(new RegExp(`<plugin[^>]*\\sversion="${version.replace(/\./g, '\\.')}"`));
   });
 
   it('ship the iOS files in the npm package', () => {

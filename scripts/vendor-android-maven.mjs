@@ -32,7 +32,15 @@ function parseNotation(notation, version) {
   return { group, artifact, version: v ?? version };
 }
 
+// Coordinates come from downloaded POM and .module files and become paths and URLs.
+const SAFE_PART = /^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/;
+
 function artifactDir(g) {
+  for (const part of [g.group, g.artifact, g.version]) {
+    if (typeof part !== 'string' || !SAFE_PART.test(part) || part.includes('..')) {
+      throw new VendorError(`Refusing unsafe Maven coordinate '${g.group}:${g.artifact}:${g.version}'`);
+    }
+  }
   return [...g.group.split('.'), g.artifact, g.version].join('/');
 }
 
@@ -75,8 +83,8 @@ export async function vendor({ manifest, outDir, token, user, version, fetchImpl
           `GitHub Packages refused ${url} (HTTP ${res.status}). Check that the token is valid and has the read:packages scope.`,
         );
       }
-      if (res.status >= 500 && attempt < 3) {
-        await sleep(250 * attempt);
+      if ((res.status >= 500 || res.status === 429) && attempt < 3) {
+        await sleep((res.status === 429 ? 2000 : 250) * attempt);
         continue;
       }
       throw new VendorError(`Unexpected HTTP ${res.status} for ${url}`);
@@ -102,6 +110,7 @@ export async function vendor({ manifest, outDir, token, user, version, fetchImpl
       warn(`${key(g)} (needed by ${from}) uses a version range; skipped`);
       return;
     }
+    artifactDir(g); // throws on unsafe coordinates
     queue.push(g);
   };
 

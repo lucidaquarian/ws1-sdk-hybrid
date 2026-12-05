@@ -12,7 +12,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", "7.0.0"..<"10.0.0"),
-        .package(url: "https://github.com/euc-releases/iOS-WorkspaceONE-SDK.git", from: "26.11.0"),
+        .package(url: "https://github.com/euc-releases/iOS-WorkspaceONE-SDK.git", exact: "26.11.0"),
     ],
     targets: [
         .target(
