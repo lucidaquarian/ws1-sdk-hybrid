@@ -342,7 +342,8 @@ jobs:
           plutil -p "$P" | grep -q '"wsonesdk"'
           plutil -p "$P" | grep -q '"AWAppIdentifierPrefix" => "$(AppIdentifierPrefix)"'
           grep -n "Ws1SdkHybrid" platforms/ios/Podfile
-          grep -n "platform :ios, '17.0'" platforms/ios/Podfile
+          cat platforms/ios/Podfile
+          ! grep -nE "platform :ios, ['\"]1[0-6]\." platforms/ios/Podfile
           grep -n '<preference name="deployment-target" value="17.0" />' config.xml
           grep -n '<preference name="SwiftVersion" value="5.0" />' config.xml
       - name: Build the app for the simulator
