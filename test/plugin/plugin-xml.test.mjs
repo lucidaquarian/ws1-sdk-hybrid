@@ -8,18 +8,39 @@ import { describe, expect, it } from 'vitest';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const require = createRequire(import.meta.url);
 
-function javaFiles(dir) {
+function filesWithExtension(dir, ext) {
   const abs = join(root, dir);
   return readdirSync(abs).flatMap((name) => {
     const p = join(abs, name);
-    if (statSync(p).isDirectory()) return javaFiles(relative(root, p));
-    return name.endsWith('.java') ? [relative(root, p).split('\\').join('/')] : [];
+    if (statSync(p).isDirectory()) return filesWithExtension(relative(root, p), ext);
+    return name.endsWith(ext) ? [relative(root, p).split('\\').join('/')] : [];
   });
+}
+
+const javaFiles = (dir) => filesWithExtension(dir, '.java');
+const read = (file) => readFileSync(join(root, file), 'utf8');
+
+/** The section of plugin.xml for one platform. */
+function platformSection(xml, name) {
+  const m = new RegExp(`<platform name="${name}">([\\s\\S]*?)</platform>`).exec(xml);
+  if (!m) throw new Error(`no ${name} platform in plugin.xml`);
+  return m[1];
+}
+
+/** Methods of the JavaScript API, from src/definitions.ts. */
+function apiMethods() {
+  const src = read('src/definitions.ts');
+  const body = /export interface WS1SdkPlugin \{([\s\S]*?)\n\}/.exec(src)[1];
+  return [...body.matchAll(/^\s{2}(\w+)(?:<[^>]*>)?\(/gm)]
+    .map((m) => m[1])
+    .filter((name) => name !== 'addListener' && name !== 'removeAllListeners')
+    .sort();
 }
 
 describe('plugin.xml', () => {
   const xml = readFileSync(join(root, 'plugin.xml'), 'utf8');
-  const sources = [...xml.matchAll(/<source-file\s+src="([^"]+)"\s+target-dir="([^"]+)"/g)].map((m) => ({
+  const android = platformSection(xml, 'android');
+  const sources = [...android.matchAll(/<source-file\s+src="([^"]+)"\s+target-dir="([^"]+)"/g)].map((m) => ({
     src: m[1],
     target: m[2],
   }));
@@ -38,6 +59,81 @@ describe('plugin.xml', () => {
       const pkg = /^package\s+([\w.]+);/m.exec(readFileSync(join(root, src), 'utf8'))?.[1];
       expect(target, src).toBe(`src/${pkg?.split('.').join('/')}`);
     }
+  });
+});
+
+describe('plugin.xml (iOS)', () => {
+  const ios = platformSection(readFileSync(join(root, 'plugin.xml'), 'utf8'), 'ios');
+  const sources = [...ios.matchAll(/<source-file\s+src="([^"]+)"/g)].map((m) => m[1]);
+
+  it('compiles the shared Swift core and the Cordova adapter into the app', () => {
+    const expected = [
+      ...filesWithExtension('ios/Sources/Ws1SdkHybrid/Core', '.swift'),
+      ...filesWithExtension('cordova/ios', '.swift'),
+    ].sort();
+    expect([...sources].sort()).toEqual(expected);
+  });
+
+  it('keeps Capacitor out of the shared core', () => {
+    for (const file of filesWithExtension('ios/Sources/Ws1SdkHybrid/Core', '.swift')) {
+      expect(read(file), file).not.toMatch(/^import (Capacitor|Cordova)/m);
+    }
+  });
+
+  it('points the pods at specs shipped in the plugin', () => {
+    const specs = [...ios.matchAll(/:podspec => '\.\.\/\.\.\/plugins\/ws1-sdk-hybrid\/([^']+)'/g)].map((m) => m[1]);
+    expect(specs).toHaveLength(2);
+    for (const spec of specs) expect(statSync(join(root, spec)).isFile(), spec).toBe(true);
+  });
+
+  it('registers the callback scheme the core looks for', () => {
+    expect(ios).toContain('<string>$PACKAGE_NAME.awsdkcallback</string>');
+    expect(read('ios/Sources/Ws1SdkHybrid/Core/WS1Core.swift')).toContain('callbackSchemeSuffix = ".awsdkcallback"');
+  });
+});
+
+describe('native adapters', () => {
+  const methods = apiMethods();
+
+  it('serve every method of the JavaScript API on Capacitor iOS', () => {
+    const swift = read('ios/Sources/Ws1SdkHybrid/WS1SdkPlugin.swift');
+    const listed = /pluginMethods: \[CAPPluginMethod\] = \[([\s\S]*?)\]\.map/.exec(swift)[1];
+    expect([...listed.matchAll(/"(\w+)"/g)].map((m) => m[1]).sort()).toEqual(methods);
+    for (const name of methods) expect(swift, name).toContain(`@objc func ${name}(_ call: CAPPluginCall)`);
+  });
+
+  it('serve every method of the JavaScript API on Cordova iOS', () => {
+    const swift = read('cordova/ios/WS1SdkCordovaPlugin.swift');
+    for (const name of [...methods, 'subscribeEvents']) expect(swift, name).toContain(`@objc(${name}:)`);
+  });
+
+  it('serve every method of the JavaScript API on Android', () => {
+    const capacitor = read('android/src/main/java/io/github/lucidaquarian/ws1sdk/capacitor/WS1SdkPlugin.java');
+    const cordova = read('cordova/android/src/io/github/lucidaquarian/ws1sdk/cordova/WS1SdkCordovaPlugin.java');
+    for (const name of methods) {
+      expect(capacitor, name).toContain(`public void ${name}(PluginCall call)`);
+      expect(cordova, name).toContain(`case "${name}":`);
+    }
+  });
+});
+
+describe('Swift package and podspec', () => {
+  it('name the package the way the Capacitor CLI expects (Ws1SdkHybrid)', () => {
+    expect(read('Package.swift')).toMatch(/name: "Ws1SdkHybrid"/);
+    expect(read('Package.swift')).toMatch(/\.library\(name: "Ws1SdkHybrid", targets: \["Ws1SdkHybrid"\]\)/);
+    expect(read('Ws1SdkHybrid.podspec')).toContain("s.name = 'Ws1SdkHybrid'");
+  });
+
+  it('use the same SDK version everywhere', () => {
+    const spm = /iOS-WorkspaceONE-SDK\.git", from: "([\d.]+)"/.exec(read('Package.swift'))[1];
+    expect(read('Ws1SdkHybrid.podspec')).toContain(`'Ws1SdkHybridAWSDK', '${spm}'`);
+    expect(read('ios/pods/Ws1SdkHybridAWSDK.podspec')).toContain(`s.version = '${spm}'`);
+    expect(read('ios/pods/Ws1SdkHybridCrypto.podspec')).toContain(`s.version = '${spm}'`);
+  });
+
+  it('ship the iOS files in the npm package', () => {
+    const files = JSON.parse(read('package.json')).files;
+    expect(files).toEqual(expect.arrayContaining(['ios/', 'Package.swift', 'Ws1SdkHybrid.podspec']));
   });
 });
 
