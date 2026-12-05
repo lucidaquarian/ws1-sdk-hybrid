@@ -125,14 +125,13 @@ The plugin configures the SDK when the app launches, starts it each time the app
 
 If `CFBundleURLTypes` or `LSApplicationQueriesSchemes` already exist, add the entries to them. The plugin uses the first registered scheme that ends in `.awsdkcallback`. To use a scheme with another name, also set it in the Info.plist key `WS1SdkCallbackScheme`.
 
-With **CocoaPods** (the default up to Capacitor 7), also declare the SDK pods in `ios/App/Podfile`. The SDK is not on the CocoaPods trunk; the helper points CocoaPods at specs in this package:
+With **CocoaPods** (the default up to Capacitor 7), also declare the SDK pods in `ios/App/Podfile`. The SDK is not on the CocoaPods trunk, so these lines point CocoaPods at specs in this package:
 
 ```ruby
-require_relative '../../node_modules/ws1-sdk-hybrid/ios/ws1_pods'
-
 target 'App' do
   capacitor_pods
-  ws1_sdk_hybrid_pods
+  pod 'Ws1SdkHybridCrypto', :podspec => '../../node_modules/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridCrypto.podspec'
+  pod 'Ws1SdkHybridAWSDK', :podspec => '../../node_modules/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridAWSDK.podspec'
   # Add your Pods here
 end
 ```

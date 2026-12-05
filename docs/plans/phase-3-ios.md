@@ -13,7 +13,7 @@ Serve the same JavaScript API on iOS for Capacitor 7–9 and cordova-ios 7+, on 
 | `cordova/ios/WS1SdkCordovaPlugin.swift` | Cordova adapter (`CDVPlugin`), compiled into the app with the core files. |
 | `Package.swift` | Swift package `Ws1SdkHybrid` for Capacitor with SPM: depends on `capacitor-swift-pm` and `iOS-WorkspaceONE-SDK`. |
 | `Ws1SdkHybrid.podspec` | Pod for Capacitor with CocoaPods. The name matches what the Capacitor CLI derives from the npm name. |
-| `ios/pods/*.podspec`, `ios/ws1_pods.rb` | `:http` pods for `AWSDK.xcframework` and `fips.xcframework`, with the SHA-256 from Omnissa's `Package.swift` files. |
+| `ios/pods/*.podspec` | `:http` pods for `AWSDK.xcframework` and `fips.xcframework`, with the SHA-256 from Omnissa's `Package.swift` files. |
 
 ## API mapping
 

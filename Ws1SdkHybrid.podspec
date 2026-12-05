@@ -3,7 +3,7 @@ require 'json'
 package = JSON.parse(File.read(File.join(__dir__, 'package.json')))
 
 # CocoaPods spec for Capacitor apps that use CocoaPods (the default up to Capacitor 7). The
-# Workspace ONE SDK itself comes from ios/pods (see ios/ws1_pods.rb and the README).
+# Workspace ONE SDK itself comes from ios/pods (see the README).
 Pod::Spec.new do |s|
   s.name = 'Ws1SdkHybrid'
   s.version = package['version']

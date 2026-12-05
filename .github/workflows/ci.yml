@@ -285,8 +285,8 @@ jobs:
           # README step 3 (CocoaPods only): the SDK pods
           if [ "${{ matrix.pm }}" = CocoaPods ]; then
             sed -i '' -E "s/platform :ios, '[0-9.]+'/platform :ios, '17.0'/" ios/App/Podfile
-            perl -0pi -e "s#^#require_relative '../../node_modules/ws1-sdk-hybrid/ios/ws1_pods'\n#" ios/App/Podfile
-            perl -pi -e 's#^  capacitor_pods\n#  capacitor_pods\n  ws1_sdk_hybrid_pods\n#' ios/App/Podfile
+            S=../../node_modules/ws1-sdk-hybrid/ios/pods
+            perl -pi -e "s#^  capacitor_pods\n#  capacitor_pods\n  pod 'Ws1SdkHybridCrypto', :podspec => '$S/Ws1SdkHybridCrypto.podspec'\n  pod 'Ws1SdkHybridAWSDK', :podspec => '$S/Ws1SdkHybridAWSDK.podspec'\n#" ios/App/Podfile
             cat ios/App/Podfile
           fi
           npx cap sync ios
