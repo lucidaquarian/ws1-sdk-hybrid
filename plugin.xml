@@ -10,6 +10,7 @@
     <engines>
         <engine name="cordova" version=">=12.0.0"/>
         <engine name="cordova-android" version=">=13.0.0"/>
+        <engine name="cordova-ios" version=">=7.0.0"/>
     </engines>
 
     <js-module src="dist/cordova/ws1sdk.js" name="WS1Sdk">
@@ -68,5 +69,67 @@
                      target-dir="src/io/github/lucidaquarian/ws1sdk/cordova"/>
 
         <framework src="cordova/android/ws1sdk.gradle" custom="true" type="gradleReference"/>
+    </platform>
+
+    <platform name="ios">
+        <config-file target="config.xml" parent="/*">
+            <feature name="WS1Sdk">
+                <param name="ios-package" value="WS1SdkCordovaPlugin"/>
+                <!-- Loaded at launch so the SDK is configured before the app becomes active. -->
+                <param name="onload" value="true"/>
+            </feature>
+        </config-file>
+
+        <!-- The URL scheme Intelligent Hub and the other Workspace ONE apps call back on. -->
+        <config-file target="*-Info.plist" parent="CFBundleURLTypes">
+            <array>
+                <dict>
+                    <key>CFBundleURLName</key>
+                    <string>ws1-sdk-callback</string>
+                    <key>CFBundleURLSchemes</key>
+                    <array>
+                        <string>$PACKAGE_NAME.awsdkcallback</string>
+                    </array>
+                </dict>
+            </array>
+        </config-file>
+
+        <!-- The schemes of the Workspace ONE apps the SDK opens. -->
+        <config-file target="*-Info.plist" parent="LSApplicationQueriesSchemes">
+            <array>
+                <string>airwatch</string>
+                <string>AWSSOBroker2</string>
+                <string>awws1enroll</string>
+                <string>wsonesdk</string>
+            </array>
+        </config-file>
+
+        <!-- The SDK reads the app's Team ID prefix from this key. -->
+        <config-file target="*-Info.plist" parent="AWAppIdentifierPrefix">
+            <string>$(AppIdentifierPrefix)</string>
+        </config-file>
+
+        <preference name="FACE_ID_USAGE_DESCRIPTION" default="Face ID is used to unlock the app."/>
+        <config-file target="*-Info.plist" parent="NSFaceIDUsageDescription">
+            <string>$FACE_ID_USAGE_DESCRIPTION</string>
+        </config-file>
+
+        <source-file src="ios/Sources/Ws1SdkHybrid/Core/WS1Core.swift"/>
+        <source-file src="ios/Sources/Ws1SdkHybrid/Core/WS1Error.swift"/>
+        <source-file src="ios/Sources/Ws1SdkHybrid/Core/WS1EventHub.swift"/>
+        <source-file src="ios/Sources/Ws1SdkHybrid/Core/WS1URLLoader.swift"/>
+        <source-file src="cordova/ios/WS1SdkCordovaPlugin.swift"/>
+
+        <!-- The SDK is not on the CocoaPods trunk: these specs (in this plugin) download its GitHub
+             release archives and check their SHA-256. Paths are relative to platforms/ios/Podfile. -->
+        <podspec>
+            <config>
+                <source url="https://cdn.cocoapods.org/"/>
+            </config>
+            <pods use-frameworks="true">
+                <pod name="Ws1SdkHybridCrypto" options=":podspec => '../../plugins/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridCrypto.podspec'"/>
+                <pod name="Ws1SdkHybridAWSDK" options=":podspec => '../../plugins/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridAWSDK.podspec'"/>
+            </pods>
+        </podspec>
     </platform>
 </plugin>

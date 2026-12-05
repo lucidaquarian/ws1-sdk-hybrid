@@ -29,6 +29,9 @@
     "android/ws1-sdk.json",
     "android/maven-repo/",
     "cordova/",
+    "ios/",
+    "Package.swift",
+    "Ws1SdkHybrid.podspec",
     "plugin.xml"
   ],
   "author": "lucidaquarian",
@@ -75,12 +78,16 @@
   "capacitor": {
     "android": {
       "src": "android"
+    },
+    "ios": {
+      "src": "ios"
     }
   },
   "cordova": {
     "id": "ws1-sdk-hybrid",
     "platforms": [
-      "android"
+      "android",
+      "ios"
     ]
   },
   "devDependencies": {

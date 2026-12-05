@@ -224,3 +224,138 @@ jobs:
         env:
           WS1_REPOSITORY: vendored
         run: cordova build android --no-telemetry
+
+  # The iOS SDK is downloaded from its public GitHub releases, so these jobs need no secrets.
+  ios-capacitor-app:
+    name: Capacitor ${{ matrix.capacitor }} iOS app (${{ matrix.pm }})
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - capacitor: 7
+            pm: CocoaPods
+            node: 22
+          - capacitor: 8
+            pm: SPM
+            node: 22
+          - capacitor: 9
+            pm: SPM
+            node: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: plugin
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Pack the plugin
+        working-directory: plugin
+        run: npm ci && npm run build && npm pack
+      - name: Create a Capacitor app and follow the README setup
+        run: |
+          mkdir app && cd app
+          npm init -y >/dev/null
+          npm install @capacitor/core@${{ matrix.capacitor }} @capacitor/cli@${{ matrix.capacitor }} @capacitor/ios@${{ matrix.capacitor }} ../plugin/ws1-sdk-hybrid-*.tgz
+          mkdir www && echo '<!doctype html><title>WS1</title>' > www/index.html
+          npx cap init WS1App com.example.ws1app --web-dir www
+          # With CocoaPods, cap add runs pod install before the deployment target is raised; that
+          # install fails (the plugin needs iOS 17) and the sync below repeats it.
+          npx cap add ios --packagemanager ${{ matrix.pm }} || [ "${{ matrix.pm }}" = CocoaPods ]
+          # README step 1: iOS 17
+          sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 17.0;/' ios/App/App.xcodeproj/project.pbxproj
+          # README step 2: Info.plist
+          P=ios/App/App/Info.plist
+          B=/usr/libexec/PlistBuddy
+          $B -c 'Add :CFBundleURLTypes array' "$P" 2>/dev/null || true
+          $B -c 'Add :CFBundleURLTypes:0 dict' \
+             -c 'Add :CFBundleURLTypes:0:CFBundleURLName string ws1-sdk-callback' \
+             -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes array' \
+             -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string com.example.ws1app.awsdkcallback' \
+             -c 'Add :LSApplicationQueriesSchemes array' \
+             -c 'Add :LSApplicationQueriesSchemes:0 string airwatch' \
+             -c 'Add :LSApplicationQueriesSchemes:1 string AWSSOBroker2' \
+             -c 'Add :LSApplicationQueriesSchemes:2 string awws1enroll' \
+             -c 'Add :LSApplicationQueriesSchemes:3 string wsonesdk' \
+             -c 'Add :AWAppIdentifierPrefix string $(AppIdentifierPrefix)' \
+             -c 'Add :NSFaceIDUsageDescription string Face ID is used to unlock the app.' "$P"
+          # README step 3 (CocoaPods only): the SDK pods
+          if [ "${{ matrix.pm }}" = CocoaPods ]; then
+            sed -i '' -E "s/platform :ios, '[0-9.]+'/platform :ios, '17.0'/" ios/App/Podfile
+            S=../../node_modules/ws1-sdk-hybrid/ios/pods
+            perl -pi -e "s#^  capacitor_pods\n#  capacitor_pods\n  pod 'Ws1SdkHybridCrypto', :podspec => '$S/Ws1SdkHybridCrypto.podspec'\n  pod 'Ws1SdkHybridAWSDK', :podspec => '$S/Ws1SdkHybridAWSDK.podspec'\n#" ios/App/Podfile
+            cat ios/App/Podfile
+          fi
+          npx cap sync ios
+          if [ -f ios/App/CapApp-SPM/Package.swift ]; then cat ios/App/CapApp-SPM/Package.swift; fi
+      - name: Build the app for the simulator
+        working-directory: app/ios/App
+        run: |
+          if [ -d App.xcworkspace ]; then TARGET="-workspace App.xcworkspace"; else TARGET="-project App.xcodeproj"; fi
+          xcodebuild $TARGET -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 50
+          exit ${PIPESTATUS[0]}
+      - name: Check the SDK frameworks are embedded
+        working-directory: app/ios/App
+        run: |
+          ls build/Build/Products/Debug-iphonesimulator/App.app/Frameworks
+          test -d build/Build/Products/Debug-iphonesimulator/App.app/Frameworks/AWSDK.framework
+          test -d build/Build/Products/Debug-iphonesimulator/App.app/Frameworks/fips.framework
+
+  ios-cordova:
+    name: cordova-ios ${{ matrix.cordova-ios }}
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        cordova-ios: ['7.1.1', '8.2.0']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: plugin
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Build the plugin JS
+        working-directory: plugin
+        run: npm ci && npm run build
+      - name: Create a Cordova app with the plugin
+        run: |
+          npm install -g cordova@13
+          cordova create app com.example.ws1app WS1App --no-telemetry
+          cd app
+          # README: iOS 17 (Workspace ONE SDK) and a Swift version (cordova-ios 7 sets none).
+          perl -pi -e 's#</widget>#    <preference name="deployment-target" value="17.0" />\n    <preference name="SwiftVersion" value="5.0" />\n</widget>#' config.xml
+          cordova platform add ios@${{ matrix.cordova-ios }} --no-telemetry
+          cordova plugin add ../plugin --no-telemetry
+      - name: Check the app setup after prepare
+        working-directory: app
+        run: |
+          cordova prepare ios --no-telemetry
+          P=$(find platforms/ios -maxdepth 2 -name '*-Info.plist' | head -n 1)
+          plutil -p "$P"
+          plutil -p "$P" | grep -q '"com.example.ws1app.awsdkcallback"'
+          plutil -p "$P" | grep -q '"wsonesdk"'
+          plutil -p "$P" | grep -q '"AWAppIdentifierPrefix" => "$(AppIdentifierPrefix)"'
+          grep -n "Ws1SdkHybrid" platforms/ios/Podfile
+      - name: Build the app for the simulator
+        working-directory: app/platforms/ios
+        # xcodebuild with a generic destination: cordova build --emulator picks a named simulator,
+        # which may have no runtime installed on the runner image.
+        run: |
+          WS=$(ls -d *.xcworkspace | head -n 1)
+          xcodebuild -workspace "$WS" -scheme "${WS%.xcworkspace}" -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 50
+          status=${PIPESTATUS[0]}
+          [ "$status" -eq 0 ] || exit "$status"
+          ls build/Build/Products/Debug-iphonesimulator/*.app/Frameworks
+          test -d build/Build/Products/Debug-iphonesimulator/*.app/Frameworks/AWSDK.framework
+          test -d build/Build/Products/Debug-iphonesimulator/*.app/Frameworks/fips.framework
