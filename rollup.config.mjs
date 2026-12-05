@@ -32,4 +32,15 @@ export default [
     },
     external: () => false,
   },
+  {
+    // Cordova: window.plugins.airwatch compatibility layer (second <js-module>).
+    // It obtains the WS1Sdk instance with cordova's require(), not by bundling it.
+    input: 'dist/esm/cordova/compat-entry.js',
+    output: {
+      file: 'dist/cordova/airwatch-compat.js',
+      format: 'cjs',
+      exports: 'default',
+    },
+    external: () => false,
+  },
 ];

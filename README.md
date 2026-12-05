@@ -61,6 +61,23 @@ try {
 
 Every method returns a Promise and fails with a `WS1Error` (`code`, `message`). Events emitted before a listener exists, such as `initSuccess`, are buffered and delivered to the first listener. The full API is in [src/definitions.ts](src/definitions.ts).
 
+### Compatibility with `ws1-sdk-cordova-plugin`
+
+Apps written against `window.plugins.airwatch` (the upstream plugin's callback API) can keep that code:
+
+- **Cordova:** `window.plugins.airwatch` is installed automatically next to `window.WS1Sdk`.
+- **Capacitor:** call `installAirwatchCompat()` once at startup.
+
+```ts
+import { installAirwatchCompat } from 'ws1-sdk-hybrid';
+installAirwatchCompat(); // sets window.plugins.airwatch
+
+window.plugins.airwatch.setSDKEventListener((event, data) => { /* initSuccess, lock, wipe, … */ });
+window.plugins.airwatch.username((name) => console.log(name), (err) => console.error(err));
+```
+
+`setSDKEventListener` subscribes to every event and starts the SDK. `openFile` failures report `1` (no path) or `2` (file not found), as upstream. Both APIs share one native event channel, so they can be used side by side while migrating.
+
 ## Android: where the SDK comes from
 
 Omnissa publishes the Android SDK only on GitHub Packages, and GitHub requires a token there even for public packages. This wrapper resolves it from the first usable source:

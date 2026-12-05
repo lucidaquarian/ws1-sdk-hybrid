@@ -16,6 +16,11 @@
         <clobbers target="WS1Sdk"/>
     </js-module>
 
+    <!-- ws1-sdk-cordova-plugin compatible API, for migrating apps -->
+    <js-module src="dist/cordova/airwatch-compat.js" name="AirwatchCompat">
+        <clobbers target="plugins.airwatch"/>
+    </js-module>
+
     <platform name="android">
         <config-file target="res/xml/config.xml" parent="/*">
             <feature name="WS1Sdk">
