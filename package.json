@@ -1,0 +1,94 @@
+{
+  "name": "ws1-sdk-wrapper",
+  "version": "0.1.0",
+  "description": "Unofficial Capacitor and Cordova wrapper for the Omnissa Workspace ONE SDK, with credential-free Android dependency resolution.",
+  "main": "dist/plugin.cjs.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/esm/index.d.ts",
+  "unpkg": "dist/plugin.js",
+  "exports": {
+    ".": {
+      "types": "./dist/esm/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/plugin.cjs.js"
+    },
+    "./cordova": {
+      "types": "./dist/esm/cordova/index.d.ts",
+      "import": "./dist/esm/cordova/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/",
+    "android/src/main/",
+    "android/build.gradle",
+    "android/ws1-repositories.gradle",
+    "android/ws1-sdk.json",
+    "android/maven-repo/",
+    "cordova/",
+    "plugin.xml"
+  ],
+  "author": "lucidaquarian",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucidaquarian/ws1-sdk-wrapper.git"
+  },
+  "bugs": {
+    "url": "https://github.com/lucidaquarian/ws1-sdk-wrapper/issues"
+  },
+  "keywords": [
+    "capacitor",
+    "capacitor-plugin",
+    "cordova",
+    "ecosystem:cordova",
+    "cordova-android",
+    "cordova-ios",
+    "workspace-one",
+    "ws1"
+  ],
+  "scripts": {
+    "build": "npm run clean && tsc -p tsconfig.build.json && rollup -c rollup.config.mjs",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint . && prettier --check .",
+    "fmt": "prettier --write . && eslint . --fix",
+    "test": "vitest run",
+    "test:gradle": "node test/gradle/run-gradle-tests.mjs",
+    "vendor:android": "node scripts/vendor-android-maven.mjs",
+    "prepublishOnly": "npm run build && node scripts/check-vendored-repo.mjs"
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=7.0.0 <10.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@capacitor/core": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  },
+  "cordova": {
+    "id": "ws1-sdk-wrapper",
+    "platforms": [
+      "android"
+    ]
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "rollup": "^4.70.0",
+    "typescript": "~5.9",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^3.2.7"
+  }
+}
