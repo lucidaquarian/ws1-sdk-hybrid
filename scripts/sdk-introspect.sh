@@ -47,6 +47,26 @@ KEY_CLASSES=(
   com.airwatch.crypto.MasterKeyManager
   com.airwatch.sdk.configuration.SDKConfiguration
   com.airwatch.geofencing.GeofencingUtility
+  com.airwatch.app.AWSDKApplication
+  'com.airwatch.sdk.context.SDKContext$State'
+  'com.airwatch.sdk.context.SDKContext$State$StateChangeListener'
+  com.airwatch.sdk.context.SDKStateManager
+  com.airwatch.sdk.context.state.SDKRunningState
+  'com.airwatch.sdk.context.state.SDKRunningState$StateChangeListener'
+  com.airwatch.sdk.context.state.SDKActionListener
+  com.airwatch.sdk.SDKClearAction
+  com.airwatch.sdk.configuration.BaseConfiguration
+  com.airwatch.login.ISDKActivityCallback
+  com.airwatch.login.WS1UserInteractionListener
+  com.airwatch.login.SDKLoginSessionManager
+  com.airwatch.login.IGatewayUICallback
+  com.airwatch.event.WS1AnchorEvents
+  com.airwatch.event.EventNotification
+  com.airwatch.clipboard.CopyPasteManager
+  com.airwatch.gateway.IGatewayStatusListener
+  com.airwatch.login.ui.activity.SDKSplashActivity
+  android.webkit.WebViewClientClassicExt
+  com.airwatch.sdk.p2p.EnterpriseWipeChannel
 )
 for c in "${KEY_CLASSES[@]}"; do
   f="${c//.//}.class"
@@ -61,4 +81,10 @@ if [ -f com/airwatch/sdk/configuration/SDKConfigurationKeys.class ]; then
 else
   echo "(not found)"
 fi
+echo "=== METHODS MENTIONING lock / wipe / clear / timeout / session (public API, com.airwatch.*)"
+find com/airwatch -name '*.class' ! -name '*$[0-9]*' | sed 's#\.class$##; s#/#.#g' | sort > "$WORK/all.txt"
+xargs -a "$WORK/all.txt" -n 200 javap -public -cp . 2>/dev/null \
+  | awk '/^(public|abstract|final| )*.*(class|interface|enum) /{cls=$0; next} {print cls " ::" $0}' \
+  | grep -iE ' ::.*\b(on|handle|notify|set|register|add)[A-Za-z]*(Lock|Wipe|Clear|Unlock|TimeOut|Timeout|SessionEnd|Logout|Locked|Wiped)[A-Za-z]*\(' \
+  | grep -vE '\$\$|access\$|\$r8' | sed 's/  */ /g' | head -300
 echo "=== END"
