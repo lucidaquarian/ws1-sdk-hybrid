@@ -33,6 +33,7 @@ const repoA = {
           { group: 'com.airwatch.android', module: 'awframework', version: { requires: '1.0.0' } },
           { group: 'androidx.core', module: 'core', version: { requires: '1.0.0' } },
           { group: 'com.airwatch.android', module: 'ranged', version: { requires: '[1.0,2.0)' } },
+          { group: 'com.airwatch.act', module: 'featuremodule-android', version: { requires: '2.0.2' } },
         ],
       },
       {
@@ -82,6 +83,31 @@ const repoA = {
   ),
   'com/airwatch/android/airwatchsdk/1.0.0/airwatchsdk-1.0.0.jar': 'JAR-sdk',
 };
+// Module metadata lists only a non-conventional file name; the POM (which Gradle may
+// use instead) expects featuremodule-android-2.0.2.aar, which is not in the repo.
+Object.assign(repoA, {
+  'com/airwatch/act/featuremodule-android/2.0.2/featuremodule-android-2.0.2.pom': pom(
+    'com.airwatch.act',
+    'featuremodule-android',
+    '2.0.2',
+    '<packaging>aar</packaging>',
+  ),
+  'com/airwatch/act/featuremodule-android/2.0.2/featuremodule-android-2.0.2.module': JSON.stringify({
+    formatVersion: '1.1',
+    variants: [
+      {
+        name: 'releaseVariantReleaseRuntimePublication',
+        files: [{ name: 'featuremodule-android-release.aar', url: 'featuremodule-android-release.aar' }],
+      },
+      {
+        name: 'releaseVariantReleaseSourcePublication',
+        files: [{ name: 'featuremodule-android-2.0.2-sources.jar', url: 'featuremodule-android-2.0.2-sources.jar' }],
+      },
+    ],
+  }),
+  'com/airwatch/act/featuremodule-android/2.0.2/featuremodule-android-release.aar': 'AAR-feature',
+});
+
 const repoB = {
   'com/vmware/ws1/intel/2.0.0/intel-2.0.0.pom': pom('com.vmware.ws1', 'intel', '2.0.0', '<packaging>aar</packaging>'),
   'com/vmware/ws1/intel/2.0.0/intel-2.0.0.aar': 'AAR-intel',
@@ -135,6 +161,7 @@ describe('vendor-android-maven', () => {
     const result = await vendor({ manifest: manifest(), outDir, token: TOKEN, user: 'u' });
 
     expect(result.artifacts.map((a) => a.gav)).toEqual([
+      'com.airwatch.act:featuremodule-android:2.0.2',
       'com.airwatch.android:airwatchsdk:1.0.0',
       'com.airwatch.android:awframework:1.0.0',
       'com.airwatch.android:awkotlin:1.0.0',
@@ -157,6 +184,18 @@ describe('vendor-android-maven', () => {
     );
     expect(fs.existsSync(file('com/airwatch/android/parent/1.0.0/parent-1.0.0.pom'))).toBe(true);
     expect(fs.existsSync(file('com/vmware/ws1/intel/2.0.0/intel-2.0.0.aar'))).toBe(true);
+    // The POM's conventional file is created from the module's only aar.
+    const feature = 'com/airwatch/act/featuremodule-android/2.0.2/';
+    expect(fs.readFileSync(file(`${feature}featuremodule-android-release.aar`), 'utf8')).toBe('AAR-feature');
+    expect(fs.readFileSync(file(`${feature}featuremodule-android-2.0.2.aar`), 'utf8')).toBe('AAR-feature');
+    expect(result.warnings.some((w) => w.includes('featuremodule-android-2.0.2-sources.jar is missing'))).toBe(true);
+    // Files are recorded once even when both the module and the POM name them.
+    const network = result.artifacts.find((a) => a.gav === 'com.airwatch.android:awnetworklibrary:1.0.0');
+    expect(network.files.map((f) => f.name)).toEqual([
+      'awnetworklibrary-1.0.0.aar',
+      'awnetworklibrary-1.0.0.module',
+      'awnetworklibrary-1.0.0.pom',
+    ]);
     expect(fs.existsSync(file('stale.txt'))).toBe(false);
     expect(fs.existsSync(file('.gitkeep'))).toBe(true);
 

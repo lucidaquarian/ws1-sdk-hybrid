@@ -91,6 +91,13 @@ jobs:
         env:
           WS1_GITHUB_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
         run: npm run vendor:android
+      - name: Upload the vendor manifest
+        if: env.WS1_PACKAGES_TOKEN != '' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws1-vendor-manifest-capacitor-${{ matrix.capacitor }}
+          path: android/maven-repo/ws1-vendor-manifest.json
+          if-no-files-found: warn
       - name: Build against the vendored SDK
         if: env.WS1_PACKAGES_TOKEN != ''
         run: gradle -p android assembleDebug -Pws1.repository=vendored -Pws1.agpVersion=${{ matrix.agp }} -Pws1.compileSdk=${{ matrix.compileSdk }}

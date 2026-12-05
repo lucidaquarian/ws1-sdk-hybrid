@@ -106,6 +106,8 @@ export async function vendor({ manifest, outDir, token, user, version, fetchImpl
   };
 
   function save(g, name, data) {
+    const entry0 = vendored.get(key(g));
+    if (entry0.files.some((f) => f.name === name)) return;
     const dir = path.join(outDir, artifactDir(g));
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, name), data);
@@ -185,7 +187,7 @@ export async function vendor({ manifest, outDir, token, user, version, fetchImpl
     return out;
   }
 
-  async function processPom(g, pomRoot, from) {
+  async function processPom(g, pomRoot, moduleFiles = new Map()) {
     const { props, managed } = await effective(pomRoot);
     const interp = (s) => interpolate(s, props);
 
@@ -214,6 +216,20 @@ export async function vendor({ manifest, outDir, token, user, version, fetchImpl
           break;
         }
       }
+      if (!got) {
+        // Gradle reads the POM when it ignores the module metadata, and then expects
+        // <artifact>-<version>.<ext>. Reuse the module's file if it is unambiguous.
+        for (const ext of prefer) {
+          const candidates = [...moduleFiles.entries()].filter(
+            ([name]) => name.endsWith(`.${ext}`) && !/-(sources|javadoc)\./.test(name),
+          );
+          if (candidates.length === 1) {
+            save(g, `${g.artifact}-${g.version}.${ext}`, candidates[0][1]);
+            got = true;
+            break;
+          }
+        }
+      }
       if (!got) warn(`${key(g)}: no ${prefer.join('/')} file found for packaging '${packaging}'`);
     }
 
@@ -232,13 +248,13 @@ export async function vendor({ manifest, outDir, token, user, version, fetchImpl
       }
       enqueue({ group: dg, artifact: da, version: dv }, key(g));
     }
-    void from;
   }
 
   async function processModule(g, moduleJson) {
     const dir = artifactDir(g);
     const repo = vendored.get(key(g)).repo;
     const names = new Set();
+    const downloaded = new Map();
     for (const variant of moduleJson.variants ?? []) {
       if (variant['available-at']) {
         const at = variant['available-at'];
@@ -262,7 +278,9 @@ export async function vendor({ manifest, outDir, token, user, version, fetchImpl
         continue;
       }
       save(g, name, data);
+      downloaded.set(name, data);
     }
+    return downloaded;
   }
 
   for (const entry of manifest.sdk) enqueue(parseNotation(entry.notation, sdkVersion), 'ws1-sdk.json');
@@ -290,21 +308,12 @@ export async function vendor({ manifest, outDir, token, user, version, fetchImpl
       } catch {
         throw new VendorError(`${k}: .module file is not valid JSON`);
       }
-      await processModule(g, moduleJson);
-      // Parents are referenced from the POM even when Gradle metadata is used.
-      const parentNode = child(pomRoot, 'parent');
-      if (parentNode) {
-        enqueue(
-          {
-            group: childText(parentNode, 'groupId'),
-            artifact: childText(parentNode, 'artifactId'),
-            version: childText(parentNode, 'version'),
-          },
-          `${k} (parent)`,
-        );
-      }
+      const moduleFiles = await processModule(g, moduleJson);
+      // Gradle falls back to the POM when the POM lacks the Gradle-metadata marker, so
+      // also vendor what the POM needs: the conventional main artifact, parent and deps.
+      await processPom(g, pomRoot, moduleFiles);
     } else {
-      await processPom(g, pomRoot, k);
+      await processPom(g, pomRoot);
     }
   }
 
