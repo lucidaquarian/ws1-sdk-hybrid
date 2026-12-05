@@ -47,10 +47,13 @@ The SDK runs its enrollment check, login, passcode lock and inactivity timeout t
 
 **Capacitor:** three one-line changes in your Android project.
 
-1. In `android/app/src/main/AndroidManifest.xml`, set the application class:
+1. In `android/app/src/main/AndroidManifest.xml`, set the application class and turn off backups (the SDK requires `allowBackup="false"`, and Capacitor's template sets it to `true`):
 
    ```xml
-   <application android:name="io.github.lucidaquarian.ws1sdk.Ws1Application" ...>
+   <application
+       android:name="io.github.lucidaquarian.ws1sdk.Ws1Application"
+       android:allowBackup="false"
+       ...>
    ```
 
    If you already have an `Application` class, make it extend `io.github.lucidaquarian.ws1sdk.Ws1Application` instead.

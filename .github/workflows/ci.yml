@@ -150,7 +150,8 @@ jobs:
           # README: minSdk 26
           sed -i -E 's/minSdkVersion = [0-9]+/minSdkVersion = 26/' android/variables.gradle
           # README step 1: application class
-          sed -i 's#<application#<application android:name="io.github.lucidaquarian.ws1sdk.Ws1Application"#' android/app/src/main/AndroidManifest.xml
+          sed -i -e 's#<application#<application android:name="io.github.lucidaquarian.ws1sdk.Ws1Application"#' \
+            -e 's#android:allowBackup="true"#android:allowBackup="false"#' android/app/src/main/AndroidManifest.xml
           # README step 2: MainActivity base class
           sed -i 's#extends BridgeActivity#extends io.github.lucidaquarian.ws1sdk.Ws1BridgeActivity#' android/app/src/main/java/com/example/ws1app/MainActivity.java
           # README step 3: app settings
