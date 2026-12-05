@@ -1,0 +1,140 @@
+name: CI
+
+on:
+  push:
+    branches: [master, 'feature/**', 'docs/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  js:
+    name: Lint, typecheck, unit tests, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Package contents
+        run: npm pack --dry-run
+
+  gradle-script:
+    name: Repository script (Gradle ${{ matrix.gradle }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        gradle: ['8.11.1', '9.8.2']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ matrix.gradle }}
+      - run: npm run test:gradle
+
+  android-capacitor:
+    name: Capacitor ${{ matrix.capacitor }} Android library
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - capacitor: 7
+            gradle: '8.11.1'
+            agp: '8.7.2'
+            compileSdk: 35
+          - capacitor: 9
+            gradle: '9.8.2'
+            agp: '9.4.1'
+            compileSdk: 37
+    env:
+      WS1_PACKAGES_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Use @capacitor/android ${{ matrix.capacitor }}
+        run: npm install --no-save @capacitor/android@${{ matrix.capacitor }} @capacitor/core@${{ matrix.capacitor }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ matrix.gradle }}
+      - name: Build and unit-test the wrapper without the SDK
+        run: gradle -p android assembleDebug testDebugUnitTest -Pws1.skipSdk=true -Pws1.agpVersion=${{ matrix.agp }} -Pws1.compileSdk=${{ matrix.compileSdk }}
+      - name: Vendor the SDK (needs WS1_PACKAGES_TOKEN)
+        if: env.WS1_PACKAGES_TOKEN != ''
+        env:
+          WS1_GITHUB_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
+        run: npm run vendor:android
+      - name: Upload the vendor manifest
+        if: env.WS1_PACKAGES_TOKEN != '' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws1-vendor-manifest-capacitor-${{ matrix.capacitor }}
+          path: android/maven-repo/ws1-vendor-manifest.json
+          if-no-files-found: warn
+      - name: Build against the vendored SDK
+        if: env.WS1_PACKAGES_TOKEN != ''
+        run: gradle -p android assembleDebug -Pws1.repository=vendored -Pws1.agpVersion=${{ matrix.agp }} -Pws1.compileSdk=${{ matrix.compileSdk }}
+
+  android-cordova:
+    name: cordova-android ${{ matrix.cordova-android }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cordova-android: ['13.0.0', '14.0.1']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: plugin
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build the plugin JS
+        working-directory: plugin
+        run: npm ci && npm run build
+      - name: Create a Cordova app with the plugin
+        run: |
+          npm install -g cordova@12
+          cordova create app com.example.ws1app WS1App --no-telemetry
+          cd app
+          cordova platform add android@${{ matrix.cordova-android }} --no-telemetry
+          cordova plugin add ../plugin --no-telemetry
+      - name: Build without the SDK
+        working-directory: app
+        env:
+          WS1_SKIP_SDK: 'true'
+        run: cordova build android --no-telemetry

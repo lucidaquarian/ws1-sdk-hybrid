@@ -1,0 +1,6 @@
+dist/
+node_modules/
+android/maven-repo/
+test/gradle/work/
+package-lock.json
+*.md

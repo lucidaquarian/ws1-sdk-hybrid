@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.tgz
+.gradle/
+build/
+android/maven-repo/
+!android/maven-repo/.gitkeep
+.idea/
+.DS_Store
+test/gradle/work/

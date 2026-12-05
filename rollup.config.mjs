@@ -1,0 +1,35 @@
+// Bundles the tsc output (dist/esm) for the non-ESM consumers.
+export default [
+  {
+    // Capacitor: IIFE for script-tag usage and CJS for require().
+    input: 'dist/esm/index.js',
+    output: [
+      {
+        file: 'dist/plugin.js',
+        format: 'iife',
+        name: 'capacitorWS1Sdk',
+        globals: { '@capacitor/core': 'capacitorExports' },
+        sourcemap: true,
+        inlineDynamicImports: true,
+      },
+      {
+        file: 'dist/plugin.cjs.js',
+        format: 'cjs',
+        sourcemap: true,
+        inlineDynamicImports: true,
+      },
+    ],
+    external: ['@capacitor/core'],
+  },
+  {
+    // Cordova: loaded through plugin.xml <js-module>, which wraps the file in
+    // cordova.define(), so it must be CommonJS and must not import Capacitor.
+    input: 'dist/esm/cordova/entry.js',
+    output: {
+      file: 'dist/cordova/ws1sdk.js',
+      format: 'cjs',
+      exports: 'default',
+    },
+    external: () => false,
+  },
+];
