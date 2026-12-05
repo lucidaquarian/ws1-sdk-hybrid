@@ -1,0 +1,14 @@
+/*
+ * ws1-sdk-hybrid: settings for a Capacitor app module. Apply it at the end of
+ * android/app/build.gradle:
+ *
+ *   apply from: '../../node_modules/ws1-sdk-hybrid/android/ws1-app.gradle'
+ *
+ * Excludes the duplicate META-INF files of the netty jars that the Workspace ONE SDK's
+ * tunnel library brings (a library's packaging options do not reach the app). Cordova
+ * applies the same settings automatically.
+ */
+import groovy.json.JsonSlurper
+
+def ws1AppManifest = new JsonSlurper().parse(new File(buildscript.sourceFile.parentFile, 'ws1-sdk.json'))
+android.packaging.resources.excludes.addAll((ws1AppManifest.packagingExcludes ?: []) as List<String>)

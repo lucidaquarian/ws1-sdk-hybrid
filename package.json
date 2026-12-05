@@ -25,6 +25,7 @@
     "android/src/sdk-capacitor/",
     "android/build.gradle",
     "android/ws1-repositories.gradle",
+    "android/ws1-app.gradle",
     "android/ws1-sdk.json",
     "android/maven-repo/",
     "cordova/",

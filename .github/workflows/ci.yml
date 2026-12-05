@@ -102,6 +102,61 @@ jobs:
         if: env.WS1_PACKAGES_TOKEN != ''
         run: gradle -p android assembleDebug -Pws1.repository=vendored -Pws1.agpVersion=${{ matrix.agp }} -Pws1.compileSdk=${{ matrix.compileSdk }}
 
+  capacitor-app:
+    name: Capacitor ${{ matrix.capacitor }} app with the vendored SDK
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        capacitor: [7, 9]
+    env:
+      WS1_PACKAGES_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
+    steps:
+      - name: Skip without WS1_PACKAGES_TOKEN
+        if: env.WS1_PACKAGES_TOKEN == ''
+        run: echo "::notice::The app build needs the vendored SDK; set the WS1_PACKAGES_TOKEN secret to run it."
+      - uses: actions/checkout@v4
+        if: env.WS1_PACKAGES_TOKEN != ''
+        with:
+          path: plugin
+      - uses: actions/setup-node@v4
+        if: env.WS1_PACKAGES_TOKEN != ''
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        if: env.WS1_PACKAGES_TOKEN != ''
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Pack the plugin with the vendored SDK
+        if: env.WS1_PACKAGES_TOKEN != ''
+        working-directory: plugin
+        env:
+          WS1_GITHUB_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
+        run: npm ci && npm run build && npm run vendor:android && node scripts/check-vendored-repo.mjs && npm pack
+      - name: Create a Capacitor app and follow the README setup
+        if: env.WS1_PACKAGES_TOKEN != ''
+        run: |
+          mkdir app && cd app
+          npm init -y >/dev/null
+          npm install @capacitor/core@${{ matrix.capacitor }} @capacitor/cli@${{ matrix.capacitor }} @capacitor/android@${{ matrix.capacitor }} ../plugin/ws1-sdk-hybrid-*.tgz
+          mkdir www && echo '<!doctype html><title>WS1</title>' > www/index.html
+          npx cap init WS1App com.example.ws1app --web-dir www
+          npx cap add android
+          # README: minSdk 26
+          sed -i -E 's/minSdkVersion = [0-9]+/minSdkVersion = 26/' android/variables.gradle
+          # README step 1: application class
+          sed -i 's#<application#<application android:name="io.github.lucidaquarian.ws1sdk.Ws1Application"#' android/app/src/main/AndroidManifest.xml
+          # README step 2: MainActivity base class
+          sed -i 's#extends BridgeActivity#extends io.github.lucidaquarian.ws1sdk.Ws1BridgeActivity#' android/app/src/main/java/com/example/ws1app/MainActivity.java
+          # README step 3: app settings
+          echo "apply from: '../../node_modules/ws1-sdk-hybrid/android/ws1-app.gradle'" >> android/app/build.gradle
+          npx cap sync android
+      - name: Build the app
+        if: env.WS1_PACKAGES_TOKEN != ''
+        working-directory: app/android
+        run: ./gradlew assembleDebug :ws1-sdk-hybrid:ws1Info --no-daemon
+
   android-cordova:
     name: cordova-android ${{ matrix.cordova-android }}
     runs-on: ubuntu-latest

@@ -49,7 +49,7 @@ def ws1Setting = { String prop, String env ->
 
 if ((ws1Setting('ws1.skipSdk', 'WS1_SKIP_SDK') ?: 'false') == 'true') {
     project.logger.warn('ws1-sdk-hybrid: ws1.skipSdk=true, the Workspace ONE SDK is NOT added to this build.')
-    project.ext.ws1Sdk = [version: null, vendoredVersion: null, sources: [], githubTokenSource: null]
+    project.ext.ws1Sdk = [packagingExcludes: [], version: null, vendoredVersion: null, sources: [], githubTokenSource: null]
     return
 }
 
@@ -195,7 +195,18 @@ def skipExtras = (ws1Setting('ws1.skipExtraDependencies', null) ?: 'false') == '
     if (entry instanceof String) addDep(entry, null) else addDep(entry.notation, entry.excludes)
 }
 
+// --- packaging ---------------------------------------------------------------------------------
+// The SDK's tunnel library brings netty, whose jars share META-INF files. AGP fails on such
+// duplicates in the app module. Applied automatically when this script runs in the app module
+// (Cordova); Capacitor apps apply ws1-app.gradle in app/build.gradle (see the README), because a
+// library's packaging options do not reach the app.
+def packagingExcludes = (ws1Manifest.packagingExcludes ?: []) as List<String>
+project.pluginManager.withPlugin('com.android.application') {
+    project.android.packaging.resources.excludes.addAll(packagingExcludes)
+}
+
 project.ext.ws1Sdk = [
+    packagingExcludes: packagingExcludes,
     version          : sdkVersion,
     vendoredVersion  : vendoredVersion,
     sources          : sources,
@@ -213,6 +224,7 @@ if (project.tasks.findByName('ws1Info') == null) {
             println "Vendored SDK version:      ${info.vendoredVersion ?: 'none'}"
             println "Repository sources:        ${info.sources.join(', ')}"
             if (info.githubTokenSource) println "GitHub token from:         ${info.githubTokenSource}"
+            println "App packaging excludes:    ${info.packagingExcludes.join(', ')}"
         }
     }
 }

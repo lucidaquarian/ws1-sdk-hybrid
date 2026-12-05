@@ -45,7 +45,7 @@ cordova plugin add ws1-sdk-hybrid
 
 The SDK runs its enrollment check, login, passcode lock and inactivity timeout through the app's `Application` class and main activity.
 
-**Capacitor:** two one-line changes in your Android project.
+**Capacitor:** three one-line changes in your Android project.
 
 1. In `android/app/src/main/AndroidManifest.xml`, set the application class:
 
@@ -61,7 +61,15 @@ The SDK runs its enrollment check, login, passcode lock and inactivity timeout t
    public class MainActivity extends io.github.lucidaquarian.ws1sdk.Ws1BridgeActivity {}
    ```
 
-**Cordova:** nothing to do. The plugin sets the application class in the manifest, and an `after_prepare` hook makes the generated `MainActivity` extend `Ws1CordovaActivity`. If your `MainActivity` extends something other than `CordovaActivity`, the hook leaves it alone and prints a warning; extend `io.github.lucidaquarian.ws1sdk.cordova.Ws1CordovaActivity` yourself.
+3. At the end of `android/app/build.gradle`, apply the app settings. They exclude duplicate `META-INF` files from the netty jars that the SDK's tunnel library brings:
+
+   ```groovy
+   apply from: '../../node_modules/ws1-sdk-hybrid/android/ws1-app.gradle'
+   ```
+
+The `capacitor-app` CI job builds a Capacitor 7 and a Capacitor 9 app with exactly these steps.
+
+**Cordova:** nothing to do. The plugin sets the application class in the manifest and the packaging excludes, and an `after_prepare` hook makes the generated `MainActivity` extend `Ws1CordovaActivity`. If your `MainActivity` extends something other than `CordovaActivity`, the hook leaves it alone and prints a warning; extend `io.github.lucidaquarian.ws1sdk.cordova.Ws1CordovaActivity` yourself.
 
 If the application class is missing, every call rejects with `UNAVAILABLE` and a message pointing here.
 
