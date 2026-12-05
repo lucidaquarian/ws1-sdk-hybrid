@@ -262,7 +262,9 @@ jobs:
           npm install @capacitor/core@${{ matrix.capacitor }} @capacitor/cli@${{ matrix.capacitor }} @capacitor/ios@${{ matrix.capacitor }} ../plugin/ws1-sdk-hybrid-*.tgz
           mkdir www && echo '<!doctype html><title>WS1</title>' > www/index.html
           npx cap init WS1App com.example.ws1app --web-dir www
-          npx cap add ios --packagemanager ${{ matrix.pm }}
+          # With CocoaPods, cap add runs pod install before the deployment target is raised; that
+          # install fails (the plugin needs iOS 17) and the sync below repeats it.
+          npx cap add ios --packagemanager ${{ matrix.pm }} || [ "${{ matrix.pm }}" = CocoaPods ]
           # README step 1: iOS 17
           sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 17.0;/' ios/App/App.xcodeproj/project.pbxproj
           # README step 2: Info.plist

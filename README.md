@@ -44,7 +44,7 @@ cordova plugin add ws1-sdk-hybrid
 
 **iOS deployment target:** the Workspace ONE SDK needs iOS 17. Raise it if your app is lower:
 
-- Capacitor: set **iOS Deployment Target** to 17.0 for the App project in Xcode (`IPHONEOS_DEPLOYMENT_TARGET = 17.0` in `ios/App/App.xcodeproj/project.pbxproj`), then run `npx cap sync ios`. With CocoaPods, also set `platform :ios, '17.0'` in `ios/App/Podfile`.
+- Capacitor: set **iOS Deployment Target** to 17.0 for the App project in Xcode (`IPHONEOS_DEPLOYMENT_TARGET = 17.0` in `ios/App/App.xcodeproj/project.pbxproj`), then run `npx cap sync ios`. With CocoaPods, also set `platform :ios, '17.0'` in `ios/App/Podfile`. (On a new app, the `pod install` that `npx cap add ios` runs fails until you have made the iOS changes below; `npx cap sync ios` runs it again.)
 - Cordova: `<preference name="deployment-target" value="17.0" />` in `config.xml`.
 
 ### Android app setup
