@@ -72,7 +72,7 @@ The SDK runs its enrollment check, login, passcode lock and inactivity timeout t
 
 The `capacitor-app` CI job builds a Capacitor 7 and a Capacitor 9 app with exactly these steps.
 
-**Cordova:** nothing to do. The plugin sets the application class in the manifest and the packaging excludes, and an `after_prepare` hook makes the generated `MainActivity` extend `Ws1CordovaActivity`. If your `MainActivity` extends something other than `CordovaActivity`, the hook leaves it alone and prints a warning; extend `io.github.lucidaquarian.ws1sdk.cordova.Ws1CordovaActivity` yourself.
+**Cordova:** nothing to do. The plugin sets the application class in the manifest and the packaging excludes, raises `compileSdk` to 35 if it is lower (cordova-android 13 defaults to 34; the SDK needs 35), and an `after_prepare` hook makes the generated `MainActivity` extend `Ws1CordovaActivity`. If your `MainActivity` extends something other than `CordovaActivity`, the hook leaves it alone and prints a warning; extend `io.github.lucidaquarian.ws1sdk.cordova.Ws1CordovaActivity` yourself.
 
 If the application class is missing, every call rejects with `UNAVAILABLE` and a message pointing here.
 

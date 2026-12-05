@@ -12,3 +12,11 @@ if (ws1Script == null) {
 }
 // Applied to the app module, so the app's own repositories are enough.
 apply from: ws1Script
+
+// The Workspace ONE SDK's resources use API 35 attributes. cordova-android 13 compiles
+// against 34 by default; raise it (the same as android-compileSdkVersion=35 in config.xml).
+def ws1MinCompileSdk = 35
+if ((android.compileSdk ?: 0) < ws1MinCompileSdk) {
+    logger.lifecycle("ws1-sdk-hybrid: raising compileSdk from ${android.compileSdk} to ${ws1MinCompileSdk} (Workspace ONE SDK requirement)")
+    android.compileSdk = ws1MinCompileSdk
+}
