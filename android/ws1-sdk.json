@@ -1,0 +1,79 @@
+{
+  "$comment": "Single source for the Workspace ONE Android SDK coordinates. Read by android/ws1-repositories.gradle (both runtimes) and scripts/vendor-android-maven.mjs. 'extra' mirrors what ws1-sdk-cordova-plugin 25.6.1 declares next to the SDK, minus legacy/duplicate entries; validate it against the real POMs when they are vendored.",
+  "version": "25.02.1",
+  "repositories": [
+    "https://maven.pkg.github.com/euc-releases/Android-WorkspaceONE-SDK",
+    "https://maven.pkg.github.com/euc-releases/ws1-intelligencesdk-sdk-android"
+  ],
+  "sdk": [
+    {
+      "excludes": [
+        {
+          "group": "androidx.work",
+          "module": "work-runtime-ktx"
+        },
+        {
+          "group": "androidx.lifecycle",
+          "module": "lifecycle-runtime"
+        }
+      ],
+      "notation": "com.airwatch.android:awnetworklibrary"
+    }
+  ],
+  "extra": [
+    "androidx.security:security-crypto:1.1.0-alpha03",
+    "com.google.android.gms:play-services-safetynet:17.0.0",
+    "androidx.legacy:legacy-support-v13:1.0.0",
+    "androidx.appcompat:appcompat:1.7.0",
+    "androidx.cardview:cardview:1.0.0",
+    "androidx.recyclerview:recyclerview:1.3.2",
+    "com.google.android.material:material:1.12.0",
+    "org.jetbrains.kotlinx:kotlinx-datetime:0.1.0",
+    "androidx.preference:preference:1.1.0",
+    {
+      "notation": "com.squareup.moshi:moshi-kotlin:1.12.0",
+      "excludes": [
+        {
+          "group": "com.squareup.okio",
+          "module": "okio"
+        },
+        {
+          "group": "com.squareup.moshi",
+          "module": "moshi"
+        }
+      ]
+    },
+    {
+      "notation": "androidx.legacy:legacy-preference-v14:1.0.0",
+      "excludes": [
+        {
+          "group": "androidx.legacy",
+          "module": "legacy-support-v4"
+        },
+        {
+          "group": "androidx.appcompat",
+          "module": "appcompat"
+        },
+        {
+          "group": "androidx.annotation",
+          "module": "annotation"
+        },
+        {
+          "group": "androidx.recyclerview",
+          "module": "recyclerview"
+        }
+      ]
+    },
+    "com.squareup.okio:okio:1.17.2",
+    "androidx.constraintlayout:constraintlayout:2.1.4",
+    "org.jetbrains.kotlin:kotlin-reflect:1.8.22",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3",
+    "com.google.zxing:core:3.3.3",
+    "io.insert-koin:koin-android:3.1.5",
+    "io.insert-koin:koin-core-jvm:3.1.5",
+    "androidx.work:work-runtime-ktx:2.7.1",
+    "androidx.biometric:biometric:1.1.0",
+    "androidx.room:room-ktx:2.6.1"
+  ]
+}

@@ -1,0 +1,208 @@
+/*
+ * ws1-sdk-wrapper: Workspace ONE Android SDK repositories and dependencies.
+ *
+ * Applied with `apply from:` by the Capacitor library (android/build.gradle) and
+ * by the Cordova gradle reference (cordova/android/ws1sdk.gradle). It locates its
+ * own directory, so it works from node_modules, Cordova's plugins/ folder or any
+ * other location.
+ *
+ * Inputs set on the project before applying (all optional):
+ *   ext.ws1DependencyConfiguration       configuration for the SDK deps (default 'implementation')
+ *   ext.ws1ApplyRepositoriesToAllProjects add repos to every project (default false). Needed by
+ *                                        library modules, because the app resolves their transitive
+ *                                        dependencies with its own repositories.
+ *
+ * Gradle properties (gradle.properties, -P, or the environment variable shown):
+ *   ws1.repository        auto | vendored | custom | github           WS1_REPOSITORY  (default auto)
+ *   ws1.sdkVersion        override the SDK version                     WS1_SDK_VERSION
+ *   ws1.mavenRepoUrl      custom/proxy Maven repo (Artifactory, Nexus) WS1_MAVEN_REPO_URL
+ *   ws1.mavenRepoUser     its username                                 WS1_MAVEN_REPO_USER
+ *   ws1.mavenRepoPassword its password or token                        WS1_MAVEN_REPO_PASSWORD
+ *   ws1.github.user       GitHub Packages user                         WS1_GITHUB_USER
+ *   ws1.github.token      GitHub token with read:packages              WS1_GITHUB_TOKEN
+ *   ws1.useGhCli          use `gh auth token` as a last resort         (default true)
+ *   ws1.ghCliPath         path to the gh executable                    WS1_GH_CLI      (default gh)
+ * Legacy github.user / github.token (from ws1-sdk-cordova-plugin) are honoured, and so
+ * are GITHUB_ACTOR / GITHUB_TOKEN in CI. The generic USERNAME and TOKEN environment
+ * variables are deliberately NOT read: on Windows USERNAME is always the OS login.
+ *
+ * In auto mode every usable source is added, in this order: vendored repo, custom repo,
+ * GitHub Packages. If none is usable the build stops with an explanation.
+ */
+
+import groovy.json.JsonSlurper
+
+def ws1Dir = buildscript.sourceFile.parentFile
+def ws1Manifest = new JsonSlurper().parse(new File(ws1Dir, 'ws1-sdk.json'))
+def ws1VendoredDir = new File(ws1Dir, 'maven-repo')
+def ws1VendoredManifestFile = new File(ws1VendoredDir, 'ws1-vendor-manifest.json')
+
+def ws1Setting = { String prop, String env ->
+    def v = project.findProperty(prop)
+    if (v == null && env != null) v = System.getenv(env)
+    v = v?.toString()?.trim()
+    return v ? v : null
+}
+
+def mode = (ws1Setting('ws1.repository', 'WS1_REPOSITORY') ?: 'auto').toLowerCase()
+if (!(mode in ['auto', 'vendored', 'custom', 'github'])) {
+    throw new GradleException("ws1-sdk-wrapper: ws1.repository must be auto, vendored, custom or github (got '${mode}').")
+}
+
+def sdkVersion = ws1Setting('ws1.sdkVersion', 'WS1_SDK_VERSION') ?: ws1Manifest.version
+
+// --- vendored repo (option A) ----------------------------------------------------------------
+def vendoredVersion = null
+if (ws1VendoredManifestFile.isFile()) {
+    vendoredVersion = new JsonSlurper().parse(ws1VendoredManifestFile).version
+}
+def vendoredUsable = vendoredVersion != null && vendoredVersion == sdkVersion
+
+// --- custom repo (option C) ------------------------------------------------------------------
+def customUrl = ws1Setting('ws1.mavenRepoUrl', 'WS1_MAVEN_REPO_URL')
+def customUser = ws1Setting('ws1.mavenRepoUser', 'WS1_MAVEN_REPO_USER')
+def customPassword = ws1Setting('ws1.mavenRepoPassword', 'WS1_MAVEN_REPO_PASSWORD')
+
+// --- GitHub Packages (option D) --------------------------------------------------------------
+def ghToken = ws1Setting('ws1.github.token', 'WS1_GITHUB_TOKEN') ?: ws1Setting('github.token', null)
+def ghUser = ws1Setting('ws1.github.user', 'WS1_GITHUB_USER') ?: ws1Setting('github.user', null)
+def ghTokenSource = ghToken ? 'gradle property or WS1_GITHUB_TOKEN' : null
+def wantGithub = mode == 'github' || (mode == 'auto' && !vendoredUsable && !customUrl)
+if (!ghToken && wantGithub && System.getenv('GITHUB_TOKEN')) {
+    ghToken = System.getenv('GITHUB_TOKEN')
+    ghUser = ghUser ?: System.getenv('GITHUB_ACTOR')
+    ghTokenSource = 'GITHUB_TOKEN'
+}
+if (!ghToken && wantGithub && (ws1Setting('ws1.useGhCli', null) ?: 'true') != 'false') {
+    try {
+        def gh = project.providers.exec {
+            commandLine(ws1Setting('ws1.ghCliPath', 'WS1_GH_CLI') ?: 'gh', 'auth', 'token')
+            ignoreExitValue = true
+        }
+        def t = gh.standardOutput.asText.get().trim()
+        if (gh.result.get().exitValue == 0 && t) {
+            ghToken = t
+            ghTokenSource = 'gh auth token'
+        }
+    } catch (Exception ignored) {
+        // gh is not installed: fall through to the error below if nothing else is usable.
+    }
+}
+// GitHub Packages checks the token, not the user name, for PAT/OAuth tokens.
+if (ghToken && !ghUser) ghUser = 'ws1-sdk-wrapper'
+
+// --- choose sources --------------------------------------------------------------------------
+def sources = []
+switch (mode) {
+    case 'vendored':
+        if (!vendoredUsable) {
+            throw new GradleException(vendoredVersion == null
+                ? "ws1-sdk-wrapper: ws1.repository=vendored but ${ws1VendoredDir} has no vendored SDK. Use a published package, or run `npm run vendor:android`."
+                : "ws1-sdk-wrapper: the vendored SDK is ${vendoredVersion} but ${sdkVersion} was requested (ws1.sdkVersion).")
+        }
+        sources << 'vendored'
+        break
+    case 'custom':
+        if (!customUrl) throw new GradleException('ws1-sdk-wrapper: ws1.repository=custom needs ws1.mavenRepoUrl (or WS1_MAVEN_REPO_URL).')
+        sources << 'custom'
+        break
+    case 'github':
+        if (!ghToken) throw new GradleException(ws1MissingTokenMessage('ws1.repository=github is set'))
+        sources << 'github'
+        break
+    default:
+        if (vendoredUsable) sources << 'vendored'
+        if (customUrl) sources << 'custom'
+        if (ghToken) sources << 'github'
+        if (sources.isEmpty()) {
+            def why = vendoredVersion == null
+                ? 'no vendored SDK is bundled (this looks like a git checkout, not a published package)'
+                : "the vendored SDK is ${vendoredVersion} but ${sdkVersion} was requested"
+            throw new GradleException(ws1MissingTokenMessage(why))
+        }
+}
+
+def ws1MissingTokenMessage(String why) {
+    return """ws1-sdk-wrapper: cannot resolve the Workspace ONE Android SDK: ${why}.
+Pick one of:
+  1. Use a published ws1-sdk-wrapper package from npm: it bundles the SDK and needs no credentials.
+  2. Point at your company proxy: ws1.mavenRepoUrl=<url> (plus ws1.mavenRepoUser / ws1.mavenRepoPassword).
+  3. Use GitHub Packages with a token that has the read:packages scope. Either
+       - in ~/.gradle/gradle.properties: ws1.github.user=<github user>  ws1.github.token=<token>
+       - or environment variables WS1_GITHUB_USER / WS1_GITHUB_TOKEN
+       - or sign in with the GitHub CLI (`gh auth login`); its token is used automatically.
+   (GitHub requires a token for GitHub Packages even when the package is public.)"""
+}
+
+def ws1Repos = { RepositoryHandler repos ->
+    if ('vendored' in sources) {
+        repos.maven {
+            name = 'ws1Vendored'
+            url = ws1VendoredDir.toURI()
+        }
+    }
+    if ('custom' in sources) {
+        repos.maven {
+            name = 'ws1Custom'
+            url = customUrl
+            if (customUser || customPassword) {
+                credentials {
+                    username = customUser ?: ''
+                    password = customPassword ?: ''
+                }
+            }
+        }
+    }
+    if ('github' in sources) {
+        ws1Manifest.repositories.eachWithIndex { String repoUrl, int i ->
+            repos.maven {
+                name = "ws1GitHubPackages${i}"
+                url = repoUrl
+                credentials {
+                    username = ghUser
+                    password = ghToken
+                }
+            }
+        }
+    }
+}
+
+if ((project.findProperty('ws1ApplyRepositoriesToAllProjects') ?: false) as boolean) {
+    project.rootProject.allprojects { p -> ws1Repos(p.repositories) }
+} else {
+    ws1Repos(project.repositories)
+}
+
+// --- dependencies ----------------------------------------------------------------------------
+def configurationName = (project.findProperty('ws1DependencyConfiguration') ?: 'implementation').toString()
+def addDep = { String notation, List excludes ->
+    project.dependencies.add(configurationName, notation) { dep ->
+        (excludes ?: []).each { ex -> dep.exclude(group: ex.group, module: ex.module) }
+    }
+}
+ws1Manifest.sdk.each { entry -> addDep("${entry.notation}:${sdkVersion}".toString(), entry.excludes) }
+ws1Manifest.extra.each { entry ->
+    if (entry instanceof String) addDep(entry, null) else addDep(entry.notation, entry.excludes)
+}
+
+project.ext.ws1Sdk = [
+    version          : sdkVersion,
+    vendoredVersion  : vendoredVersion,
+    sources          : sources,
+    githubTokenSource: ('github' in sources) ? ghTokenSource : null,
+]
+project.logger.info("ws1-sdk-wrapper: Workspace ONE SDK ${sdkVersion} from ${sources.join(', ')}")
+
+if (project.tasks.findByName('ws1Info') == null) {
+    project.tasks.register('ws1Info') {
+        group = 'help'
+        description = 'Shows where ws1-sdk-wrapper resolves the Workspace ONE SDK from.'
+        def info = project.ext.ws1Sdk
+        doLast {
+            println "Workspace ONE SDK version: ${info.version}"
+            println "Vendored SDK version:      ${info.vendoredVersion ?: 'none'}"
+            println "Repository sources:        ${info.sources.join(', ')}"
+            if (info.githubTokenSource) println "GitHub token from:         ${info.githubTokenSource}"
+        }
+    }
+}
