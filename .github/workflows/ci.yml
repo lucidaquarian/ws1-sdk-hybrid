@@ -108,7 +108,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        capacitor: [7, 9]
+        include:
+          - capacitor: 7
+            node: 22
+          - capacitor: 9
+            node: 24
     env:
       WS1_PACKAGES_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
     steps:
@@ -122,7 +126,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: env.WS1_PACKAGES_TOKEN != ''
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
       - uses: actions/setup-java@v4
         if: env.WS1_PACKAGES_TOKEN != ''
         with:
