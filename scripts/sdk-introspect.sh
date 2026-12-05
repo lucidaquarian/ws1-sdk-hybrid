@@ -67,6 +67,11 @@ KEY_CLASSES=(
   com.airwatch.login.ui.activity.SDKSplashActivity
   android.webkit.WebViewClientClassicExt
   com.airwatch.sdk.p2p.EnterpriseWipeChannel
+  com.airwatch.sdk.configuration.Configuration
+  com.airwatch.sdk.profile.RestrictionPolicy
+  com.airwatch.sdk.shareddevice.ClearReasonCode
+  com.airwatch.sdk.context.SDKContextException
+  com.airwatch.sdk.context.SDKAction
 )
 for c in "${KEY_CLASSES[@]}"; do
   f="${c//.//}.class"
@@ -77,10 +82,24 @@ done
 echo "=== SDKConfigurationKeys (relevant constants)"
 if [ -f com/airwatch/sdk/configuration/SDKConfigurationKeys.class ]; then
   javap -constants -cp . com.airwatch.sdk.configuration.SDKConfigurationKeys 2>&1 \
-    | grep -iE 'COPY|PASTE|OFFLINE|RESTRICT|ALLOWED|WHITELIST|CUSTOM|GEOFENC|DLP|OPEN_IN|_GROUP ' | head -120
+    | grep -E ' = ' | head -400
 else
   echo "(not found)"
 fi
+# Bytecode of the methods whose behaviour the wrapper relies on.
+BYTECODE=(
+  'com.airwatch.app.AWApplication getEventHandler getMainLauncherIntent onPostCreate'
+  'com.airwatch.login.SDKBaseActivityDelegate onCreate onResume isAppReady startLauncherActivity lockSession'
+)
+for spec in "${BYTECODE[@]}"; do
+  read -r cls methods <<<"$spec"
+  echo "=== BYTECODE $cls ($methods)"
+  javap -c -p -cp . "$cls" 2>&1 | awk -v want=" $methods " '
+    /^  [a-z].*\(.*\)/ { name=$0; sub(/\(.*/, "", name); n=split(name, w, " "); show = index(want, " " w[n] " ") > 0 }
+    /^$/ { show=0 }
+    show { print }' | grep -E '^  [a-z]|invoke|getstatic|instanceof|new |ldc' | head -150
+done
+
 echo "=== METHODS MENTIONING lock / wipe / clear / timeout / session (public API, com.airwatch.*)"
 find com/airwatch -name '*.class' ! -name '*$[0-9]*' | sed 's#\.class$##; s#/#.#g' | sort > "$WORK/all.txt"
 xargs -a "$WORK/all.txt" -n 200 javap -public -cp . 2>/dev/null \
