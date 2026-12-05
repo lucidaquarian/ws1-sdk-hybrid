@@ -1,6 +1,18 @@
 # Assessment: `ws1-sdk-cordova-plugin` → Cordova + Capacitor wrapper
 
-Status: draft for review · Based on `ws1-sdk-cordova-plugin@25.6.1` (npm, published 2025-06-12; 24.12.1 also compared)
+Status: reviewed, decisions recorded below · Based on `ws1-sdk-cordova-plugin@25.6.1` (npm, published 2025-06-12; 24.12.1 also compared)
+
+## 0. Decisions (2026-12-05)
+
+| Topic | Decision | Notes |
+|---|---|---|
+| Android credentials fix | **Option A: vendored offline Maven repo** inside the npm package | CI with a `read:packages` token resolves the WS1 dependency tree at release time into `android/maven-repo/`. Consumers need no credentials. Option D (better token handling, no `USERNAME` clash) stays as an opt-in fallback through a gradle property. |
+| Distribution | **Public npm** | |
+| Capacitor | **7, 8 and 9**. Build against 7; `peerDependencies: "@capacitor/core": ">=7.0.0 <10.0.0"` | Test on 7 and 9. |
+| cordova-android | **13+** | Requested 8 is not workable: cordova-android 8.1.0 ships AGP 3.3.0 and Gradle 4.10.3, with no AndroidX. The WS1 SDK needs AGP 8.2.2+, AndroidX, Kotlin and compileSdk 35. cordova-android 13 is AGP 8.3 / Gradle 8.7. |
+| cordova-ios | **7+** | Cordova iOS has no SPM support before 8. The plugin downloads the xcframeworks at install time from Omnissa's **public** GitHub releases (no credentials) and checks them against the checksums in upstream `Package.swift`: `AWSDK.xcframework.zip` (146 MB, 26.11.0) and `crypto.xcframework.zip` (1.7 MB, from `euc-releases/ws1-crypto-sdk`). Nothing is vendored in npm for iOS. |
+| Capacitor iOS | SPM (Capacitor 7+ default) depending on `euc-releases/iOS-WorkspaceONE-SDK`. A CocoaPods podspec uses the same download approach. | |
+| Implementation | Clean-room on public SDK APIs. Nothing copied from the "Omnissa Restricted" upstream sources or bridges. | |
 
 ## 1. What the upstream plugin actually is
 
