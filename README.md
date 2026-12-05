@@ -1,4 +1,4 @@
-# ws1-sdk-wrapper
+# ws1-sdk-hybrid
 
 Unofficial Capacitor and Cordova wrapper for the Omnissa Workspace ONE SDK. Published packages build on Android **without GitHub credentials**.
 
@@ -20,7 +20,7 @@ Phase 1 (scaffold) is done. The JavaScript API, the packaging for both runtimes 
 Capacitor:
 
 ```bash
-npm install ws1-sdk-wrapper
+npm install ws1-sdk-hybrid
 ```
 
 ```bash
@@ -30,7 +30,7 @@ npx cap sync
 Cordova:
 
 ```bash
-cordova plugin add ws1-sdk-wrapper
+cordova plugin add ws1-sdk-hybrid
 ```
 
 **Android minSdk:** the Workspace ONE SDK needs API 26. Capacitor 7 apps default to 23, so set `minSdkVersion = 26` in `android/variables.gradle`.
@@ -39,9 +39,9 @@ cordova plugin add ws1-sdk-wrapper
 
 ```ts
 // Capacitor
-import { WS1Sdk, WS1ErrorCode, parseCustomSettings } from 'ws1-sdk-wrapper';
+import { WS1Sdk, WS1ErrorCode, parseCustomSettings } from 'ws1-sdk-hybrid';
 // Cordova: the same API is on window.WS1Sdk after deviceready,
-// or: import { WS1Sdk } from 'ws1-sdk-wrapper/cordova';
+// or: import { WS1Sdk } from 'ws1-sdk-hybrid/cordova';
 
 await WS1Sdk.addListener('lock', () => showLockedUi());
 await WS1Sdk.initialize(); // resolves on initSuccess, rejects on initFailure
@@ -87,7 +87,7 @@ All settings are Gradle properties, and each also has an environment variable:
 | `ws1.useGhCli` / `ws1.ghCliPath` | `WS1_GH_CLI` | GitHub CLI fallback (default on) and its path |
 | `ws1.pluginDir` | `WS1_PLUGIN_DIR` | Cordova: location of the installed plugin, if not in `plugins/` or `node_modules/` |
 
-Run `./gradlew ws1Info` (Capacitor: `./gradlew :ws1-sdk-wrapper:ws1Info`) to see which source is used. The SDK coordinates are in [android/ws1-sdk.json](android/ws1-sdk.json).
+Run `./gradlew ws1Info` (Capacitor: `./gradlew :ws1-sdk-hybrid:ws1Info`) to see which source is used. The SDK coordinates are in [android/ws1-sdk.json](android/ws1-sdk.json).
 
 ## Development
 

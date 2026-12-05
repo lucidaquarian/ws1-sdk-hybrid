@@ -1,5 +1,5 @@
 {
-  "name": "ws1-sdk-wrapper",
+  "name": "ws1-sdk-hybrid",
   "version": "0.1.0",
   "description": "Unofficial Capacitor and Cordova wrapper for the Omnissa Workspace ONE SDK, with credential-free Android dependency resolution.",
   "main": "dist/plugin.cjs.js",
@@ -75,7 +75,7 @@
     }
   },
   "cordova": {
-    "id": "ws1-sdk-wrapper",
+    "id": "ws1-sdk-hybrid",
     "platforms": [
       "android"
     ]

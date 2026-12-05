@@ -1,4 +1,4 @@
-// Capacitor Android library for ws1-sdk-wrapper (Capacitor 7, 8 and 9).
+// Capacitor Android library for ws1-sdk-hybrid (Capacitor 7, 8 and 9).
 // In an app, the app's own Android Gradle Plugin version is used; the buildscript
 // below only matters for the standalone build (CI). Override it with -Pws1.agpVersion.
 // Standalone build (this module is the root project, as in CI): define the variables a

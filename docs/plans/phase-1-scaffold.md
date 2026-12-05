@@ -1,6 +1,6 @@
 # Phase 1: scaffold
 
-Goal: one npm package (`ws1-sdk-wrapper`) that installs as a Capacitor 7–9 plugin and as a Cordova plugin (cordova-android 13+, cordova-ios 7+). It has a typed Promise API, Android dependency resolution that needs no credentials (vendored Maven repo, option A), the release tooling that fills that repo, and CI. SDK behaviour comes in phase 2 (Android) and phase 3 (iOS). The native classes in this phase are stubs that reject with `NOT_IMPLEMENTED`.
+Goal: one npm package (`ws1-sdk-hybrid`) that installs as a Capacitor 7–9 plugin and as a Cordova plugin (cordova-android 13+, cordova-ios 7+). It has a typed Promise API, Android dependency resolution that needs no credentials (vendored Maven repo, option A), the release tooling that fills that repo, and CI. SDK behaviour comes in phase 2 (Android) and phase 3 (iOS). The native classes in this phase are stubs that reject with `NOT_IMPLEMENTED`.
 
 ## Deliverables
 

@@ -1,5 +1,5 @@
 /*
- * ws1-sdk-wrapper: Workspace ONE Android SDK repositories and dependencies.
+ * ws1-sdk-hybrid: Workspace ONE Android SDK repositories and dependencies.
  *
  * Applied with `apply from:` by the Capacitor library (android/build.gradle) and
  * by the Cordova gradle reference (cordova/android/ws1sdk.gradle). It locates its
@@ -47,14 +47,14 @@ def ws1Setting = { String prop, String env ->
 }
 
 if ((ws1Setting('ws1.skipSdk', 'WS1_SKIP_SDK') ?: 'false') == 'true') {
-    project.logger.warn('ws1-sdk-wrapper: ws1.skipSdk=true, the Workspace ONE SDK is NOT added to this build.')
+    project.logger.warn('ws1-sdk-hybrid: ws1.skipSdk=true, the Workspace ONE SDK is NOT added to this build.')
     project.ext.ws1Sdk = [version: null, vendoredVersion: null, sources: [], githubTokenSource: null]
     return
 }
 
 def mode = (ws1Setting('ws1.repository', 'WS1_REPOSITORY') ?: 'auto').toLowerCase()
 if (!(mode in ['auto', 'vendored', 'custom', 'github'])) {
-    throw new GradleException("ws1-sdk-wrapper: ws1.repository must be auto, vendored, custom or github (got '${mode}').")
+    throw new GradleException("ws1-sdk-hybrid: ws1.repository must be auto, vendored, custom or github (got '${mode}').")
 }
 
 def sdkVersion = ws1Setting('ws1.sdkVersion', 'WS1_SDK_VERSION') ?: ws1Manifest.version
@@ -97,7 +97,7 @@ if (!ghToken && wantGithub && (ws1Setting('ws1.useGhCli', null) ?: 'true') != 'f
     }
 }
 // GitHub Packages checks the token, not the user name, for PAT/OAuth tokens.
-if (ghToken && !ghUser) ghUser = 'ws1-sdk-wrapper'
+if (ghToken && !ghUser) ghUser = 'ws1-sdk-hybrid'
 
 // --- choose sources --------------------------------------------------------------------------
 def sources = []
@@ -105,13 +105,13 @@ switch (mode) {
     case 'vendored':
         if (!vendoredUsable) {
             throw new GradleException(vendoredVersion == null
-                ? "ws1-sdk-wrapper: ws1.repository=vendored but ${ws1VendoredDir} has no vendored SDK. Use a published package, or run `npm run vendor:android`."
-                : "ws1-sdk-wrapper: the vendored SDK is ${vendoredVersion} but ${sdkVersion} was requested (ws1.sdkVersion).")
+                ? "ws1-sdk-hybrid: ws1.repository=vendored but ${ws1VendoredDir} has no vendored SDK. Use a published package, or run `npm run vendor:android`."
+                : "ws1-sdk-hybrid: the vendored SDK is ${vendoredVersion} but ${sdkVersion} was requested (ws1.sdkVersion).")
         }
         sources << 'vendored'
         break
     case 'custom':
-        if (!customUrl) throw new GradleException('ws1-sdk-wrapper: ws1.repository=custom needs ws1.mavenRepoUrl (or WS1_MAVEN_REPO_URL).')
+        if (!customUrl) throw new GradleException('ws1-sdk-hybrid: ws1.repository=custom needs ws1.mavenRepoUrl (or WS1_MAVEN_REPO_URL).')
         sources << 'custom'
         break
     case 'github':
@@ -131,9 +131,9 @@ switch (mode) {
 }
 
 def ws1MissingTokenMessage(String why) {
-    return """ws1-sdk-wrapper: cannot resolve the Workspace ONE Android SDK: ${why}.
+    return """ws1-sdk-hybrid: cannot resolve the Workspace ONE Android SDK: ${why}.
 Pick one of:
-  1. Use a published ws1-sdk-wrapper package from npm: it bundles the SDK and needs no credentials.
+  1. Use a published ws1-sdk-hybrid package from npm: it bundles the SDK and needs no credentials.
   2. Point at your company proxy: ws1.mavenRepoUrl=<url> (plus ws1.mavenRepoUser / ws1.mavenRepoPassword).
   3. Use GitHub Packages with a token that has the read:packages scope. Either
        - in ~/.gradle/gradle.properties: ws1.github.user=<github user>  ws1.github.token=<token>
@@ -199,12 +199,12 @@ project.ext.ws1Sdk = [
     sources          : sources,
     githubTokenSource: ('github' in sources) ? ghTokenSource : null,
 ]
-project.logger.info("ws1-sdk-wrapper: Workspace ONE SDK ${sdkVersion} from ${sources.join(', ')}")
+project.logger.info("ws1-sdk-hybrid: Workspace ONE SDK ${sdkVersion} from ${sources.join(', ')}")
 
 if (project.tasks.findByName('ws1Info') == null) {
     project.tasks.register('ws1Info') {
         group = 'help'
-        description = 'Shows where ws1-sdk-wrapper resolves the Workspace ONE SDK from.'
+        description = 'Shows where ws1-sdk-hybrid resolves the Workspace ONE SDK from.'
         def info = project.ext.ws1Sdk
         doLast {
             println "Workspace ONE SDK version: ${info.version}"

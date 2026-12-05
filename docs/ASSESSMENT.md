@@ -13,6 +13,10 @@ Status: reviewed, decisions recorded below · Based on `ws1-sdk-cordova-plugin@2
 | cordova-ios | **7+** | Cordova iOS has no SPM support before 8. The plugin downloads the xcframeworks at install time from Omnissa's **public** GitHub releases (no credentials) and checks them against the checksums in upstream `Package.swift`: `AWSDK.xcframework.zip` (146 MB, 26.11.0) and `crypto.xcframework.zip` (1.7 MB, from `euc-releases/ws1-crypto-sdk`). Nothing is vendored in npm for iOS. |
 | Capacitor iOS | SPM (Capacitor 7+ default) depending on `euc-releases/iOS-WorkspaceONE-SDK`. A CocoaPods podspec uses the same download approach. | |
 | Implementation | Clean-room on public SDK APIs. Nothing copied from the "Omnissa Restricted" upstream sources or bridges. | |
+| Relationship to `ws1-sdk-cordova-plugin` (2026-12-05) | **Separate package built directly on the Workspace ONE SDK**, not layered on top of the upstream plugin. | Layering on top would bring back its hard-coded GitHub Packages repository and could not support Capacitor (its Android activity is Cordova-only). Its source cannot be patched ("Omnissa Restricted"). Apps migrate by switching packages. |
+| Package name (2026-12-05) | **`ws1-sdk-hybrid`** (npm and Cordova plugin id). Repository name unchanged. | Avoids implying it wraps the upstream plugin. Described as unofficial; no "omnissa"/"workspace-one" in the name. |
+| Capacitor Android app setup (2026-12-05) | **Option (a):** provide `Ws1Application` / `Ws1BridgeActivity` base classes, with the two one-line app changes documented. No automatic file edits. | |
+| Migration (2026-12-05) | **Compatibility layer:** an optional `window.plugins.airwatch` shim with the upstream callback API. | |
 
 ## 1. What the upstream plugin actually is
 
@@ -120,7 +124,7 @@ maven {
 One npm package that installs as a **Capacitor plugin** and as a **Cordova plugin**. Both platforms share one Kotlin/Swift core.
 
 ```
-ws1-sdk-wrapper/
+ws1-sdk-hybrid/
 ├─ src/                    TypeScript API (Promise-based, typed), definitions.ts
 │   ├─ index.ts            registerPlugin('WS1Sdk', { web })  ← Capacitor
 │   └─ cordova.ts          cordova.exec adapter with the same interface

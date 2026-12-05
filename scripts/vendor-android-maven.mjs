@@ -51,7 +51,7 @@ export async function vendor({ manifest, outDir, token, user, version, fetchImpl
   if (!token) throw new VendorError('A GitHub token with the read:packages scope is required (WS1_GITHUB_TOKEN).');
   const sdkVersion = version ?? manifest.version;
   const repos = manifest.repositories.map((r) => r.replace(/\/+$/, ''));
-  const auth = `Basic ${Buffer.from(`${user || 'ws1-sdk-wrapper'}:${token}`).toString('base64')}`;
+  const auth = `Basic ${Buffer.from(`${user || 'ws1-sdk-hybrid'}:${token}`).toString('base64')}`;
   const warnings = [];
   const warn = (m) => {
     warnings.push(m);
