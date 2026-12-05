@@ -23,6 +23,7 @@
  *   ws1.useGhCli          use `gh auth token` as a last resort         (default true)
  *   ws1.ghCliPath         path to the gh executable                    WS1_GH_CLI      (default gh)
  *   ws1.skipSdk           true: add no repositories or SDK dependencies WS1_SKIP_SDK
+ *   ws1.skipExtraDependencies  true: add only the SDK, not the 'extra' list (diagnostics)
  *                         (only for compiling the wrapper itself without the SDK, e.g. in CI)
  * Legacy github.user / github.token (from ws1-sdk-cordova-plugin) are honoured, and so
  * are GITHUB_ACTOR / GITHUB_TOKEN in CI. The generic USERNAME and TOKEN environment
@@ -189,7 +190,8 @@ def addDep = { String notation, List excludes ->
     }
 }
 ws1Manifest.sdk.each { entry -> addDep("${entry.notation}:${sdkVersion}".toString(), entry.excludes) }
-ws1Manifest.extra.each { entry ->
+def skipExtras = (ws1Setting('ws1.skipExtraDependencies', null) ?: 'false') == 'true'
+(skipExtras ? [] : ws1Manifest.extra).each { entry ->
     if (entry instanceof String) addDep(entry, null) else addDep(entry.notation, entry.excludes)
 }
 

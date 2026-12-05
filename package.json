@@ -32,10 +32,10 @@
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lucidaquarian/ws1-sdk-wrapper.git"
+    "url": "git+https://github.com/lucidaquarian/ws1-sdk-hybrid.git"
   },
   "bugs": {
-    "url": "https://github.com/lucidaquarian/ws1-sdk-wrapper/issues"
+    "url": "https://github.com/lucidaquarian/ws1-sdk-hybrid/issues"
   },
   "keywords": [
     "capacitor",

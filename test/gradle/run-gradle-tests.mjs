@@ -262,3 +262,26 @@ test('ws1.skipSdk adds no repositories or dependencies', () => {
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /CP:/);
 });
+
+test('ws1.skipExtraDependencies adds only the SDK', () => {
+  const dir = makeProject({ vendored: '1.0.0' });
+  const manifest = path.join(dir, 'plugin/android/ws1-sdk.json');
+  const m = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+  m.extra = ['org.example:extra-lib:1.0'];
+  fs.writeFileSync(manifest, JSON.stringify(m));
+  fs.appendFileSync(
+    path.join(dir, 'build.gradle'),
+    `
+tasks.register('printDeps') {
+  def deps = configurations.implementation.dependencies
+  doLast { deps.each { println "DEP:" + it.group + ":" + it.name } }
+}`,
+  );
+  const withExtras = gradle(dir, ['printDeps', ...NO_GH]);
+  assert.equal(withExtras.code, 0, withExtras.out);
+  assert.match(withExtras.out, /DEP:org\.example:extra-lib/);
+  const without = gradle(dir, ['printDeps', ...NO_GH, '-Pws1.skipExtraDependencies=true']);
+  assert.equal(without.code, 0, without.out);
+  assert.match(without.out, /DEP:com\.airwatch\.android:fake/);
+  assert.doesNotMatch(without.out, /extra-lib/);
+});
