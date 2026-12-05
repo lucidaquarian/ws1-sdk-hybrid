@@ -392,4 +392,6 @@ The `Release` workflow vendors the Android SDK, verifies it, packs the package, 
 
 ## License
 
-The license for the wrapper code is still to be decided (`UNLICENSED` for now). The bundled Workspace ONE SDK is covered by the Omnissa SDK License Agreement.
+The wrapper code is licensed under the [MIT License](LICENSE).
+
+The Workspace ONE SDK is not covered by it. The SDK is bundled in the published package for Android (`android/maven-repo`) and downloaded for iOS, and it is subject to the [Omnissa SDK License Agreement](https://www.omnissa.com/omnissa-sdk-agreement/).

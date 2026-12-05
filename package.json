@@ -35,7 +35,7 @@
     "plugin.xml"
   ],
   "author": "lucidaquarian",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/lucidaquarian/ws1-sdk-hybrid.git"
