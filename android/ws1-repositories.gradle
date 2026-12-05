@@ -201,9 +201,12 @@ def skipExtras = (ws1Setting('ws1.skipExtraDependencies', null) ?: 'false') == '
 // duplicates in the app module. Applied automatically when this script runs in the app module
 // (Cordova); Capacitor apps apply ws1-app.gradle in app/build.gradle (see the README), because a
 // library's packaging options do not reach the app.
+// Several SDK modules also ship their own copy of libc++_shared.so; any copy works.
 def packagingExcludes = (ws1Manifest.packagingExcludes ?: []) as List<String>
+def packagingPickFirsts = (ws1Manifest.packagingPickFirsts ?: []) as List<String>
 project.pluginManager.withPlugin('com.android.application') {
     project.android.packaging.resources.excludes.addAll(packagingExcludes)
+    project.android.packaging.jniLibs.pickFirsts.addAll(packagingPickFirsts)
 }
 
 project.ext.ws1Sdk = [

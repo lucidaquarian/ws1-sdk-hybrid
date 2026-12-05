@@ -53,5 +53,8 @@
     "META-INF/DEPENDENCIES",
     "META-INF/LICENSE.md",
     "META-INF/NOTICE.md"
+  ],
+  "packagingPickFirsts": [
+    "lib/*/libc++_shared.so"
   ]
 }
