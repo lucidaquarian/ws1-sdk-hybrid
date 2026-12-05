@@ -22,6 +22,8 @@
  *   ws1.github.token      GitHub token with read:packages              WS1_GITHUB_TOKEN
  *   ws1.useGhCli          use `gh auth token` as a last resort         (default true)
  *   ws1.ghCliPath         path to the gh executable                    WS1_GH_CLI      (default gh)
+ *   ws1.skipSdk           true: add no repositories or SDK dependencies WS1_SKIP_SDK
+ *                         (only for compiling the wrapper itself without the SDK, e.g. in CI)
  * Legacy github.user / github.token (from ws1-sdk-cordova-plugin) are honoured, and so
  * are GITHUB_ACTOR / GITHUB_TOKEN in CI. The generic USERNAME and TOKEN environment
  * variables are deliberately NOT read: on Windows USERNAME is always the OS login.
@@ -42,6 +44,12 @@ def ws1Setting = { String prop, String env ->
     if (v == null && env != null) v = System.getenv(env)
     v = v?.toString()?.trim()
     return v ? v : null
+}
+
+if ((ws1Setting('ws1.skipSdk', 'WS1_SKIP_SDK') ?: 'false') == 'true') {
+    project.logger.warn('ws1-sdk-wrapper: ws1.skipSdk=true, the Workspace ONE SDK is NOT added to this build.')
+    project.ext.ws1Sdk = [version: null, vendoredVersion: null, sources: [], githubTokenSource: null]
+    return
 }
 
 def mode = (ws1Setting('ws1.repository', 'WS1_REPOSITORY') ?: 'auto').toLowerCase()

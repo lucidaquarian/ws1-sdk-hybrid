@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin xmlns="http://apache.org/cordova/ns/plugins/1.0"
+        xmlns:android="http://schemas.android.com/apk/res/android"
+        id="ws1-sdk-wrapper"
+        version="0.1.0">
+    <name>ws1-sdk-wrapper</name>
+    <description>Unofficial Cordova and Capacitor wrapper for the Omnissa Workspace ONE SDK.</description>
+    <license>UNLICENSED</license>
+
+    <engines>
+        <engine name="cordova" version=">=12.0.0"/>
+        <engine name="cordova-android" version=">=13.0.0"/>
+    </engines>
+
+    <js-module src="dist/cordova/ws1sdk.js" name="WS1Sdk">
+        <clobbers target="WS1Sdk"/>
+    </js-module>
+
+    <platform name="android">
+        <config-file target="res/xml/config.xml" parent="/*">
+            <feature name="WS1Sdk">
+                <param name="android-package" value="io.github.lucidaquarian.ws1sdk.cordova.WS1SdkCordovaPlugin"/>
+            </feature>
+        </config-file>
+
+        <source-file src="cordova/android/src/io/github/lucidaquarian/ws1sdk/cordova/WS1SdkCordovaPlugin.java"
+                     target-dir="src/io/github/lucidaquarian/ws1sdk/cordova"/>
+        <source-file src="android/src/main/java/io/github/lucidaquarian/ws1sdk/core/WS1Core.java"
+                     target-dir="src/io/github/lucidaquarian/ws1sdk/core"/>
+        <source-file src="android/src/main/java/io/github/lucidaquarian/ws1sdk/core/WS1ErrorCode.java"
+                     target-dir="src/io/github/lucidaquarian/ws1sdk/core"/>
+        <source-file src="android/src/main/java/io/github/lucidaquarian/ws1sdk/core/WS1EventHub.java"
+                     target-dir="src/io/github/lucidaquarian/ws1sdk/core"/>
+        <source-file src="android/src/main/java/io/github/lucidaquarian/ws1sdk/core/WS1EventSink.java"
+                     target-dir="src/io/github/lucidaquarian/ws1sdk/core"/>
+        <source-file src="android/src/main/java/io/github/lucidaquarian/ws1sdk/core/WS1Exception.java"
+                     target-dir="src/io/github/lucidaquarian/ws1sdk/core"/>
+
+        <framework src="cordova/android/ws1sdk.gradle" custom="true" type="gradleReference"/>
+    </platform>
+</plugin>

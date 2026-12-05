@@ -101,6 +101,7 @@ const SCRUBBED_ENV = [
   'WS1_GITHUB_TOKEN',
   'GITHUB_TOKEN',
   'GITHUB_ACTOR',
+  'WS1_SKIP_SDK',
 ];
 
 function gradle(dir, args, { env = {} } = {}) {
@@ -253,4 +254,11 @@ tasks.register('printExcludes') {
   const r = gradle(dir, ['printExcludes', ...NO_GH]);
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /EX:androidx\.work:work-runtime-ktx/);
+});
+
+test('ws1.skipSdk adds no repositories or dependencies', () => {
+  const dir = makeProject();
+  const r = gradle(dir, ['printClasspath', '-Pws1.skipSdk=true']);
+  assert.equal(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /CP:/);
 });

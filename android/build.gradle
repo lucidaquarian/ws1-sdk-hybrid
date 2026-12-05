@@ -1,0 +1,56 @@
+// Capacitor Android library for ws1-sdk-wrapper (Capacitor 7, 8 and 9).
+ext {
+    junitVersion = project.hasProperty('junitVersion') ? rootProject.ext.junitVersion : '4.13.2'
+}
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.7.2'
+    }
+}
+
+apply plugin: 'com.android.library'
+
+// The Workspace ONE SDK requires API 26. Apps on Capacitor's default (23) must raise
+// minSdkVersion in variables.gradle; the manifest merger reports it otherwise.
+def ws1MinSdk = 26
+
+android {
+    namespace = 'io.github.lucidaquarian.ws1sdk'
+    compileSdk = project.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 35
+    defaultConfig {
+        minSdkVersion Math.max(project.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : ws1MinSdk, ws1MinSdk)
+        targetSdkVersion project.hasProperty('targetSdkVersion') ? rootProject.ext.targetSdkVersion : 35
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+    lint {
+        abortOnError = false
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+}
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+// The app resolves this library's dependencies with its own repositories, so the WS1
+// repositories are added to every project.
+ext.ws1ApplyRepositoriesToAllProjects = true
+apply from: 'ws1-repositories.gradle'
+
+dependencies {
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+}
