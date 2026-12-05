@@ -45,7 +45,7 @@ cordova plugin add ws1-sdk-hybrid
 **iOS deployment target:** the Workspace ONE SDK needs iOS 17. Raise it if your app is lower:
 
 - Capacitor: set **iOS Deployment Target** to 17.0 for the App project in Xcode (`IPHONEOS_DEPLOYMENT_TARGET = 17.0` in `ios/App/App.xcodeproj/project.pbxproj`), then run `npx cap sync ios`. With CocoaPods, also set `platform :ios, '17.0'` in `ios/App/Podfile`. (On a new app, the `pod install` that `npx cap add ios` runs fails until you have made the iOS changes below; `npx cap sync ios` runs it again.)
-- Cordova: `<preference name="deployment-target" value="17.0" />` in `config.xml`.
+- Cordova: `<preference name="deployment-target" value="17.0" />` in `config.xml`. On cordova-ios 7, also add `<preference name="SwiftVersion" value="5.0" />`: the plugin is written in Swift, and cordova-ios 7 sets no Swift version for the app unless asked.
 
 ### Android app setup
 
@@ -140,7 +140,7 @@ With **Swift Package Manager** (the default from Capacitor 8), nothing more is n
 
 The `ios-capacitor-app` CI job builds a Capacitor 7 (CocoaPods), 8 and 9 (Swift Package Manager) app with exactly these steps.
 
-**Cordova:** nothing to do besides the deployment target. The plugin adds the callback scheme (`<bundle id>.awsdkcallback`), the queried schemes, `AWAppIdentifierPrefix` and `NSFaceIDUsageDescription` to the app's Info.plist, and the SDK pods to the Podfile. Set the Face ID text with `cordova plugin add ws1-sdk-hybrid --variable FACE_ID_USAGE_DESCRIPTION="..."`.
+**Cordova:** nothing to do besides the deployment target (and `SwiftVersion` on cordova-ios 7). The plugin adds the callback scheme (`<bundle id>.awsdkcallback`), the queried schemes, `AWAppIdentifierPrefix` and `NSFaceIDUsageDescription` to the app's Info.plist, and the SDK pods to the Podfile. Set the Face ID text with `cordova plugin add ws1-sdk-hybrid --variable FACE_ID_USAGE_DESCRIPTION="..."`.
 
 If no callback scheme is registered, `initialize()` rejects with `UNAVAILABLE` and a message pointing here.
 

@@ -331,8 +331,8 @@ jobs:
           npm install -g cordova@13
           cordova create app com.example.ws1app WS1App --no-telemetry
           cd app
-          # The Workspace ONE SDK needs iOS 17.
-          perl -pi -e 's#</widget>#    <preference name="deployment-target" value="17.0" />\n</widget>#' config.xml
+          # README: iOS 17 (Workspace ONE SDK) and a Swift version (cordova-ios 7 sets none).
+          perl -pi -e 's#</widget>#    <preference name="deployment-target" value="17.0" />\n    <preference name="SwiftVersion" value="5.0" />\n</widget>#' config.xml
           cordova platform add ios@${{ matrix.cordova-ios }} --no-telemetry
           cordova plugin add ../plugin --no-telemetry
       - name: Check the app setup after prepare
