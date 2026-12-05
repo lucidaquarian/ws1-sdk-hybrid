@@ -82,7 +82,7 @@ export class CordovaWS1Sdk implements WS1SdkPlugin {
         // The channel is gone (for example, the page was reloaded natively).
         // Allow the next addListener/initialize call to subscribe again.
         this.subscribed = false;
-        console.error('[ws1-sdk-wrapper] event channel closed', error);
+        console.error('[ws1-sdk-hybrid] event channel closed', error);
       },
       SERVICE,
       'subscribeEvents',
@@ -99,7 +99,7 @@ export class CordovaWS1Sdk implements WS1SdkPlugin {
         try {
           listener(payload);
         } catch (err) {
-          console.error(`[ws1-sdk-wrapper] listener for '${message.event}' threw`, err);
+          console.error(`[ws1-sdk-hybrid] listener for '${message.event}' threw`, err);
         }
       }
       return;

@@ -1,7 +1,7 @@
 /**
- * Public API of ws1-sdk-wrapper. The same interface is served by the Capacitor
- * plugin (`import { WS1Sdk } from 'ws1-sdk-wrapper'`) and by the Cordova
- * plugin (`window.WS1Sdk`, or `import { WS1Sdk } from 'ws1-sdk-wrapper/cordova'`).
+ * Public API of ws1-sdk-hybrid. The same interface is served by the Capacitor
+ * plugin (`import { WS1Sdk } from 'ws1-sdk-hybrid'`) and by the Cordova
+ * plugin (`window.WS1Sdk`, or `import { WS1Sdk } from 'ws1-sdk-hybrid/cordova'`).
  */
 
 /** Handle returned by {@link WS1SdkPlugin.addListener}. */

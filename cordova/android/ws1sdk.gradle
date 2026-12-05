@@ -1,14 +1,14 @@
-// Cordova gradle reference for ws1-sdk-wrapper (plugin.xml <framework custom="true">).
+// Cordova gradle reference for ws1-sdk-hybrid (plugin.xml <framework custom="true">).
 // Cordova copies only this file into the app module, so locate the shared script
 // in the installed plugin. Override with -Pws1.pluginDir=<dir> if needed.
 def ws1Candidates = []
 def ws1Override = project.findProperty('ws1.pluginDir') ?: System.getenv('WS1_PLUGIN_DIR')
 if (ws1Override) ws1Candidates << new File(ws1Override.toString())
-ws1Candidates << new File(rootDir, '../../plugins/ws1-sdk-wrapper')
-ws1Candidates << new File(rootDir, '../../node_modules/ws1-sdk-wrapper')
+ws1Candidates << new File(rootDir, '../../plugins/ws1-sdk-hybrid')
+ws1Candidates << new File(rootDir, '../../node_modules/ws1-sdk-hybrid')
 def ws1Script = ws1Candidates.collect { new File(it, 'android/ws1-repositories.gradle') }.find { it.isFile() }
 if (ws1Script == null) {
-    throw new GradleException("ws1-sdk-wrapper: android/ws1-repositories.gradle not found in ${ws1Candidates*.canonicalPath}. Set -Pws1.pluginDir=<path to the installed plugin>.")
+    throw new GradleException("ws1-sdk-hybrid: android/ws1-repositories.gradle not found in ${ws1Candidates*.canonicalPath}. Set -Pws1.pluginDir=<path to the installed plugin>.")
 }
 // Applied to the app module, so the app's own repositories are enough.
 apply from: ws1Script
