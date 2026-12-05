@@ -6,7 +6,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['scripts/**/*.mjs', 'test/**/*.mjs', '*.mjs'],
+    files: ['scripts/**/*.mjs', 'capacitor/**/*.mjs', 'test/**/*.mjs', '*.mjs'],
     languageOptions: {
       globals: { process: 'readonly', console: 'readonly', URL: 'readonly', Buffer: 'readonly', fetch: 'readonly' },
     },

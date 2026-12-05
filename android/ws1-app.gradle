@@ -1,6 +1,6 @@
 /*
- * ws1-sdk-hybrid: settings for a Capacitor app module. Apply it at the end of
- * android/app/build.gradle:
+ * ws1-sdk-hybrid: settings for a Capacitor app module. The plugin's Capacitor hook
+ * (capacitor/setup.mjs) applies it at the end of android/app/build.gradle on cap sync:
  *
  *   apply from: '../../node_modules/ws1-sdk-hybrid/android/ws1-app.gradle'
  *
