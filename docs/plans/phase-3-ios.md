@@ -53,7 +53,7 @@ From the SDK's own messages:
 - `AWAppIdentifierPrefix` = `$(AppIdentifierPrefix)`.
 - Plus `NSFaceIDUsageDescription` for the biometric unlock.
 
-Cordova adds all of them through `plugin.xml`. Capacitor apps add them by hand (README).
+Cordova adds all of them through `plugin.xml`. In Capacitor apps, the plugin's `capacitor:update:before` hook (`capacitor/setup.mjs`) adds them on `cap sync`.
 
 ## Verification
 

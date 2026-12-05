@@ -67,7 +67,8 @@ jobs:
             agp: '9.4.1'
             compileSdk: 37
     env:
-      WS1_PACKAGES_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
+      # Whether the secret is set; the token itself is passed only to the vendor steps.
+      HAS_WS1_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -87,19 +88,19 @@ jobs:
       - name: Build and unit-test the wrapper without the SDK
         run: gradle -p android assembleDebug testDebugUnitTest -Pws1.skipSdk=true -Pws1.agpVersion=${{ matrix.agp }} -Pws1.compileSdk=${{ matrix.compileSdk }}
       - name: Vendor the SDK (needs WS1_PACKAGES_TOKEN)
-        if: env.WS1_PACKAGES_TOKEN != ''
+        if: env.HAS_WS1_TOKEN == 'true'
         env:
           WS1_GITHUB_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
         run: npm run vendor:android
       - name: Upload the vendor manifest
-        if: env.WS1_PACKAGES_TOKEN != '' && always()
+        if: env.HAS_WS1_TOKEN == 'true' && always()
         uses: actions/upload-artifact@v4
         with:
           name: ws1-vendor-manifest-capacitor-${{ matrix.capacitor }}
           path: android/maven-repo/ws1-vendor-manifest.json
           if-no-files-found: warn
       - name: Build against the vendored SDK
-        if: env.WS1_PACKAGES_TOKEN != ''
+        if: env.HAS_WS1_TOKEN == 'true'
         run: gradle -p android assembleDebug -Pws1.repository=vendored -Pws1.agpVersion=${{ matrix.agp }} -Pws1.compileSdk=${{ matrix.compileSdk }}
 
   capacitor-app:
@@ -114,32 +115,33 @@ jobs:
           - capacitor: 9
             node: 24
     env:
-      WS1_PACKAGES_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
+      # Whether the secret is set; the token itself is passed only to the vendor steps.
+      HAS_WS1_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN != '' }}
     steps:
       - name: Skip without WS1_PACKAGES_TOKEN
-        if: env.WS1_PACKAGES_TOKEN == ''
+        if: env.HAS_WS1_TOKEN != 'true'
         run: echo "::notice::The app build needs the vendored SDK; set the WS1_PACKAGES_TOKEN secret to run it."
       - uses: actions/checkout@v4
-        if: env.WS1_PACKAGES_TOKEN != ''
+        if: env.HAS_WS1_TOKEN == 'true'
         with:
           path: plugin
       - uses: actions/setup-node@v4
-        if: env.WS1_PACKAGES_TOKEN != ''
+        if: env.HAS_WS1_TOKEN == 'true'
         with:
           node-version: ${{ matrix.node }}
       - uses: actions/setup-java@v4
-        if: env.WS1_PACKAGES_TOKEN != ''
+        if: env.HAS_WS1_TOKEN == 'true'
         with:
           distribution: temurin
           java-version: 21
       - name: Pack the plugin with the vendored SDK
-        if: env.WS1_PACKAGES_TOKEN != ''
+        if: env.HAS_WS1_TOKEN == 'true'
         working-directory: plugin
         env:
           WS1_GITHUB_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
         run: npm ci && npm run build && npm run vendor:android && node scripts/check-vendored-repo.mjs && npm pack
-      - name: Create a Capacitor app and follow the README setup
-        if: env.WS1_PACKAGES_TOKEN != ''
+      - name: Create a Capacitor app (the plugin's hook does the native setup)
+        if: env.HAS_WS1_TOKEN == 'true'
         run: |
           mkdir app && cd app
           npm init -y >/dev/null
@@ -147,18 +149,22 @@ jobs:
           mkdir www && echo '<!doctype html><title>WS1</title>' > www/index.html
           npx cap init WS1App com.example.ws1app --web-dir www
           npx cap add android
-          # README: minSdk 26
-          sed -i -E 's/minSdkVersion = [0-9]+/minSdkVersion = 26/' android/variables.gradle
-          # README step 1: application class
-          sed -i -e 's#<application#<application android:name="io.github.lucidaquarian.ws1sdk.Ws1Application"#' \
-            -e 's#android:allowBackup="true"#android:allowBackup="false"#' android/app/src/main/AndroidManifest.xml
-          # README step 2: MainActivity base class
-          sed -i 's#extends BridgeActivity#extends io.github.lucidaquarian.ws1sdk.Ws1BridgeActivity#' android/app/src/main/java/com/example/ws1app/MainActivity.java
-          # README step 3: app settings
-          echo "apply from: '../../node_modules/ws1-sdk-hybrid/android/ws1-app.gradle'" >> android/app/build.gradle
-          npx cap sync android
+      - name: Check the automatic setup
+        if: env.HAS_WS1_TOKEN == 'true'
+        working-directory: app/android
+        run: |
+          grep -E 'minSdkVersion = (2[6-9]|[3-9][0-9])' variables.gradle
+          grep 'android:name="io.github.lucidaquarian.ws1sdk.Ws1Application"' app/src/main/AndroidManifest.xml
+          grep 'android:allowBackup="false"' app/src/main/AndroidManifest.xml
+          grep 'extends io.github.lucidaquarian.ws1sdk.Ws1BridgeActivity' app/src/main/java/com/example/ws1app/MainActivity.java
+          grep "apply from: '../../node_modules/ws1-sdk-hybrid/android/ws1-app.gradle'" app/build.gradle
+          # A second sync changes nothing.
+          before=$(cat variables.gradle app/build.gradle app/src/main/AndroidManifest.xml app/src/main/java/com/example/ws1app/MainActivity.java | shasum)
+          (cd .. && npx cap sync android)
+          after=$(cat variables.gradle app/build.gradle app/src/main/AndroidManifest.xml app/src/main/java/com/example/ws1app/MainActivity.java | shasum)
+          test "$before" = "$after"
       - name: Build the app
-        if: env.WS1_PACKAGES_TOKEN != ''
+        if: env.HAS_WS1_TOKEN == 'true'
         working-directory: app/android
         run: ./gradlew assembleDebug :ws1-sdk-hybrid:ws1Info --no-daemon
 
@@ -170,46 +176,46 @@ jobs:
       matrix:
         cordova-android: ['13.0.0', '14.0.1']
     env:
-      WS1_PACKAGES_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
+      # Whether the secret is set; the token itself is passed only to the vendor steps.
+      HAS_WS1_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN != '' }}
     steps:
       - name: Skip without WS1_PACKAGES_TOKEN
-        if: env.WS1_PACKAGES_TOKEN == ''
+        if: env.HAS_WS1_TOKEN != 'true'
         run: echo "::notice::The Cordova build needs the vendored SDK; set the WS1_PACKAGES_TOKEN secret to run it."
       - uses: actions/checkout@v4
-        if: env.WS1_PACKAGES_TOKEN != ''
+        if: env.HAS_WS1_TOKEN == 'true'
         with:
           path: plugin
       - uses: actions/setup-node@v4
-        if: env.WS1_PACKAGES_TOKEN != ''
+        if: env.HAS_WS1_TOKEN == 'true'
         with:
           node-version: 22
       - uses: actions/setup-java@v4
-        if: env.WS1_PACKAGES_TOKEN != ''
+        if: env.HAS_WS1_TOKEN == 'true'
         with:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-        if: env.WS1_PACKAGES_TOKEN != ''
+        if: env.HAS_WS1_TOKEN == 'true'
         with:
           gradle-version: '8.7'
       - name: Build the plugin JS and vendor the SDK
-        if: env.WS1_PACKAGES_TOKEN != ''
+        if: env.HAS_WS1_TOKEN == 'true'
         working-directory: plugin
         env:
           WS1_GITHUB_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
         run: npm ci && npm run build && npm run vendor:android
       - name: Create a Cordova app with the plugin
-        if: env.WS1_PACKAGES_TOKEN != ''
+        if: env.HAS_WS1_TOKEN == 'true'
         run: |
           npm install -g cordova@12
           cordova create app com.example.ws1app WS1App --no-telemetry
           cd app
-          # The Workspace ONE SDK needs API 26.
-          sed -i 's#</widget>#    <preference name="android-minSdkVersion" value="26" />\n</widget>#' config.xml
+          # No android-minSdkVersion preference: the plugin raises minSdk to 26 itself.
           cordova platform add android@${{ matrix.cordova-android }} --no-telemetry
           cordova plugin add ../plugin --no-telemetry
       - name: Check the app setup after prepare
-        if: env.WS1_PACKAGES_TOKEN != ''
+        if: env.HAS_WS1_TOKEN == 'true'
         working-directory: app
         run: |
           cordova prepare android --no-telemetry
@@ -219,7 +225,7 @@ jobs:
           grep -q 'android:name="io.github.lucidaquarian.ws1sdk.Ws1Application"' AndroidManifest.xml
           grep -rq 'extends io.github.lucidaquarian.ws1sdk.cordova.Ws1CordovaActivity' java
       - name: Build against the vendored SDK
-        if: env.WS1_PACKAGES_TOKEN != ''
+        if: env.HAS_WS1_TOKEN == 'true'
         working-directory: app
         env:
           WS1_REPOSITORY: vendored
@@ -255,42 +261,34 @@ jobs:
       - name: Pack the plugin
         working-directory: plugin
         run: npm ci && npm run build && npm pack
-      - name: Create a Capacitor app and follow the README setup
+      - name: Create a Capacitor app (the plugin's hook does the native setup)
         run: |
           mkdir app && cd app
           npm init -y >/dev/null
           npm install @capacitor/core@${{ matrix.capacitor }} @capacitor/cli@${{ matrix.capacitor }} @capacitor/ios@${{ matrix.capacitor }} ../plugin/ws1-sdk-hybrid-*.tgz
           mkdir www && echo '<!doctype html><title>WS1</title>' > www/index.html
           npx cap init WS1App com.example.ws1app --web-dir www
-          # With CocoaPods, cap add runs pod install before the deployment target is raised; that
-          # install fails (the plugin needs iOS 17) and the sync below repeats it.
-          npx cap add ios --packagemanager ${{ matrix.pm }} || [ "${{ matrix.pm }}" = CocoaPods ]
-          # README step 1: iOS 17
-          sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 17.0;/' ios/App/App.xcodeproj/project.pbxproj
-          # README step 2: Info.plist
-          P=ios/App/App/Info.plist
-          B=/usr/libexec/PlistBuddy
-          $B -c 'Add :CFBundleURLTypes array' "$P" 2>/dev/null || true
-          $B -c 'Add :CFBundleURLTypes:0 dict' \
-             -c 'Add :CFBundleURLTypes:0:CFBundleURLName string ws1-sdk-callback' \
-             -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes array' \
-             -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string com.example.ws1app.awsdkcallback' \
-             -c 'Add :LSApplicationQueriesSchemes array' \
-             -c 'Add :LSApplicationQueriesSchemes:0 string airwatch' \
-             -c 'Add :LSApplicationQueriesSchemes:1 string AWSSOBroker2' \
-             -c 'Add :LSApplicationQueriesSchemes:2 string awws1enroll' \
-             -c 'Add :LSApplicationQueriesSchemes:3 string wsonesdk' \
-             -c 'Add :AWAppIdentifierPrefix string $(AppIdentifierPrefix)' \
-             -c 'Add :NSFaceIDUsageDescription string Face ID is used to unlock the app.' "$P"
-          # README step 3 (CocoaPods only): the SDK pods
-          if [ "${{ matrix.pm }}" = CocoaPods ]; then
-            sed -i '' -E "s/platform :ios, '[0-9.]+'/platform :ios, '17.0'/" ios/App/Podfile
-            S=../../node_modules/ws1-sdk-hybrid/ios/pods
-            perl -pi -e "s#^  capacitor_pods\n#  capacitor_pods\n  pod 'Ws1SdkHybridCrypto', :podspec => '$S/Ws1SdkHybridCrypto.podspec'\n  pod 'Ws1SdkHybridAWSDK', :podspec => '$S/Ws1SdkHybridAWSDK.podspec'\n#" ios/App/Podfile
-            cat ios/App/Podfile
-          fi
-          npx cap sync ios
+          npx cap add ios --packagemanager ${{ matrix.pm }}
+          if [ -f ios/App/Podfile ]; then cat ios/App/Podfile; fi
           if [ -f ios/App/CapApp-SPM/Package.swift ]; then cat ios/App/CapApp-SPM/Package.swift; fi
+      - name: Check the automatic setup
+        working-directory: app/ios/App
+        run: |
+          ! grep -E 'IPHONEOS_DEPLOYMENT_TARGET = 1[0-6]\.' App.xcodeproj/project.pbxproj
+          plutil -p App/Info.plist
+          plutil -p App/Info.plist | grep -q '"$(PRODUCT_BUNDLE_IDENTIFIER).awsdkcallback"'
+          plutil -p App/Info.plist | grep -q '"wsonesdk"'
+          plutil -p App/Info.plist | grep -q '"AWAppIdentifierPrefix" => "$(AppIdentifierPrefix)"'
+          plutil -lint App/Info.plist
+          if [ "${{ matrix.pm }}" = CocoaPods ]; then
+            grep "platform :ios, '17.0'" Podfile
+            grep "pod 'Ws1SdkHybridAWSDK'" Podfile
+          fi
+          # A second sync changes nothing.
+          before=$(cat App.xcodeproj/project.pbxproj App/Info.plist | shasum)
+          (cd ../.. && npx cap sync ios)
+          after=$(cat App.xcodeproj/project.pbxproj App/Info.plist | shasum)
+          test "$before" = "$after"
       - name: Build the app for the simulator
         working-directory: app/ios/App
         run: |
@@ -331,8 +329,7 @@ jobs:
           npm install -g cordova@13
           cordova create app com.example.ws1app WS1App --no-telemetry
           cd app
-          # README: iOS 17 (Workspace ONE SDK) and a Swift version (cordova-ios 7 sets none).
-          perl -pi -e 's#</widget>#    <preference name="deployment-target" value="17.0" />\n    <preference name="SwiftVersion" value="5.0" />\n</widget>#' config.xml
+          # No preferences set: the plugin's hook sets deployment-target and SwiftVersion.
           cordova platform add ios@${{ matrix.cordova-ios }} --no-telemetry
           cordova plugin add ../plugin --no-telemetry
       - name: Check the app setup after prepare
@@ -345,6 +342,9 @@ jobs:
           plutil -p "$P" | grep -q '"wsonesdk"'
           plutil -p "$P" | grep -q '"AWAppIdentifierPrefix" => "$(AppIdentifierPrefix)"'
           grep -n "Ws1SdkHybrid" platforms/ios/Podfile
+          grep -n "platform :ios, '17.0'" platforms/ios/Podfile
+          grep -n '<preference name="deployment-target" value="17.0" />' config.xml
+          grep -n '<preference name="SwiftVersion" value="5.0" />' config.xml
       - name: Build the app for the simulator
         working-directory: app/platforms/ios
         # xcodebuild with a generic destination: cordova build --emulator picks a named simulator,

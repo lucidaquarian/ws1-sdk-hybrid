@@ -53,91 +53,82 @@ npm install ws1-sdk-hybrid
 npx cap sync
 ```
 
-Then make the platform changes below. Each is a one-time edit to your native project; the plugin never edits Capacitor projects for you. The CI jobs `capacitor-app` and `ios-capacitor-app` build fresh Capacitor apps with exactly these steps.
+That is the whole setup. The plugin has a Capacitor hook (`capacitor:update:before`) that the Capacitor CLI runs on every `npx cap sync`, `npx cap update` and `npx cap add`. It makes the native changes the SDK needs, before CocoaPods or Swift Package Manager runs. Each change is made only when it is missing, and is printed as `[ws1-sdk-hybrid] edit: …`:
 
-### Android (Capacitor)
+| Platform | File | Change |
+|---|---|---|
+| Android | `android/variables.gradle` | `minSdkVersion` raised to 26 (Capacitor 7 defaults to 23). |
+| Android | `android/app/src/main/AndroidManifest.xml` | `android:name="io.github.lucidaquarian.ws1sdk.Ws1Application"` and `android:allowBackup="false"` on `<application>`. The SDK runs its enrollment check, login, passcode and inactivity lock through the application class, and requires backups to be off. |
+| Android | `MainActivity.java` / `.kt` | Extends `io.github.lucidaquarian.ws1sdk.Ws1BridgeActivity` instead of `BridgeActivity`. |
+| Android | `android/app/build.gradle` | `apply from: '../../node_modules/ws1-sdk-hybrid/android/ws1-app.gradle'`: excludes duplicate `META-INF` files and native libraries that the SDK's dependencies bring. |
+| iOS | `ios/App/App.xcodeproj/project.pbxproj` | iOS deployment target raised to 17.0. |
+| iOS | `ios/App/Podfile` (CocoaPods only) | `platform :ios, '17.0'`, and the SDK pods after `capacitor_pods` (the SDK is not on the CocoaPods trunk, so the pods point at specs in this package). |
+| iOS | `ios/App/App/Info.plist` | The callback URL scheme `$(PRODUCT_BUNDLE_IDENTIFIER).awsdkcallback`, the queried schemes `airwatch`, `AWSSOBroker2`, `awws1enroll` and `wsonesdk`, `AWAppIdentifierPrefix`, and `NSFaceIDUsageDescription`. Existing entries are kept. |
 
-The SDK runs its enrollment check, login, passcode lock and inactivity timeout through the app's `Application` class and main activity.
+No `AppDelegate` changes are needed: the plugin listens to the open-URL notifications Capacitor already posts. With Swift Package Manager (the default from Capacitor 8), the plugin's `Package.swift` brings the SDK.
 
-1. **minSdk 26.** In `android/variables.gradle`, set `minSdkVersion = 26` (Capacitor 7 defaults to 23).
+Commit the changed native files as usual. The CI jobs `capacitor-app` and `ios-capacitor-app` create fresh Capacitor 7, 8 and 9 apps, run only `npx cap add`, and build them.
 
-2. **Application class.** In `android/app/src/main/AndroidManifest.xml`, set the application class and turn off backups. The SDK requires `allowBackup="false"`, and Capacitor's template sets it to `true`.
+### Options
 
-   ```xml
-   <application
-       android:name="io.github.lucidaquarian.ws1sdk.Ws1Application"
-       android:allowBackup="false"
-       ...>
-   ```
+In `capacitor.config.ts` (or `.json`):
 
-   If you already have an `Application` class, make it extend `io.github.lucidaquarian.ws1sdk.Ws1Application` instead.
+```ts
+plugins: {
+  WS1Sdk: {
+    // Make the native changes yourself (see below). Default: true.
+    autoConfigure: false,
+    // The NSFaceIDUsageDescription text, used when the key is not set yet.
+    faceIdUsageDescription: 'Unlock with Face ID',
+  },
+},
+```
 
-3. **Main activity.** Make `MainActivity` extend `Ws1BridgeActivity` instead of `BridgeActivity`:
+### When the hook cannot make a change
 
-   ```java
-   public class MainActivity extends io.github.lucidaquarian.ws1sdk.Ws1BridgeActivity {}
-   ```
+The hook prints a `warn:` line and leaves the file alone when:
 
-4. **Packaging settings.** At the end of `android/app/build.gradle`, apply the app settings. They exclude duplicate `META-INF` files and native libraries that the SDK's dependencies bring:
+- the app already has its own `Application` class: make it extend `io.github.lucidaquarian.ws1sdk.Ws1Application`;
+- `MainActivity` does not extend `BridgeActivity`: make it extend `io.github.lucidaquarian.ws1sdk.Ws1BridgeActivity` (which extends `BridgeActivity`);
+- the app module uses `build.gradle.kts`: add the `apply(from = …)` line it prints;
+- the Podfile has no `capacitor_pods` line: add the two pods from `node_modules/ws1-sdk-hybrid/ios/pods`.
 
-   ```groovy
-   apply from: '../../node_modules/ws1-sdk-hybrid/android/ws1-app.gradle'
-   ```
+With `autoConfigure: false`, make every change in the table yourself. The Info.plist entries look like this:
 
-### iOS (Capacitor)
+```xml
+<key>CFBundleURLTypes</key>
+<array>
+    <dict>
+        <key>CFBundleURLName</key>
+        <string>ws1-sdk-callback</string>
+        <key>CFBundleURLSchemes</key>
+        <array>
+            <string>$(PRODUCT_BUNDLE_IDENTIFIER).awsdkcallback</string>
+        </array>
+    </dict>
+</array>
+<key>LSApplicationQueriesSchemes</key>
+<array>
+    <string>airwatch</string>
+    <string>AWSSOBroker2</string>
+    <string>awws1enroll</string>
+    <string>wsonesdk</string>
+</array>
+<key>AWAppIdentifierPrefix</key>
+<string>$(AppIdentifierPrefix)</string>
+<key>NSFaceIDUsageDescription</key>
+<string>Face ID is used to unlock the app.</string>
+```
 
-1. **iOS 17.**
-   - In Xcode, set **iOS Deployment Target** to 17.0 for the App project (`IPHONEOS_DEPLOYMENT_TARGET = 17.0` in `ios/App/App.xcodeproj/project.pbxproj`).
-   - With CocoaPods, also set `platform :ios, '17.0'` in `ios/App/Podfile`.
+The plugin uses the first registered scheme that ends in `.awsdkcallback`. To use a scheme with another name, also put it in the Info.plist key `WS1SdkCallbackScheme`. The Podfile lines are:
 
-2. **Info.plist.** Add these keys to `ios/App/App/Info.plist`, replacing `com.example.app` with your bundle id:
-
-   ```xml
-   <!-- The URL scheme Intelligent Hub calls back on: <bundle id>.awsdkcallback -->
-   <key>CFBundleURLTypes</key>
-   <array>
-       <dict>
-           <key>CFBundleURLName</key>
-           <string>ws1-sdk-callback</string>
-           <key>CFBundleURLSchemes</key>
-           <array>
-               <string>com.example.app.awsdkcallback</string>
-           </array>
-       </dict>
-   </array>
-   <!-- The Workspace ONE apps the SDK opens -->
-   <key>LSApplicationQueriesSchemes</key>
-   <array>
-       <string>airwatch</string>
-       <string>AWSSOBroker2</string>
-       <string>awws1enroll</string>
-       <string>wsonesdk</string>
-   </array>
-   <key>AWAppIdentifierPrefix</key>
-   <string>$(AppIdentifierPrefix)</string>
-   <key>NSFaceIDUsageDescription</key>
-   <string>Face ID is used to unlock the app.</string>
-   ```
-
-   - If `CFBundleURLTypes` or `LSApplicationQueriesSchemes` already exist, add the entries to them.
-   - The plugin uses the first registered scheme that ends in `.awsdkcallback`. To use a scheme with another name, also put it in the Info.plist key `WS1SdkCallbackScheme`.
-
-3. **CocoaPods only** (the default up to Capacitor 7): declare the SDK pods in `ios/App/Podfile`. The SDK is not on the CocoaPods trunk, so these lines point CocoaPods at specs in this package:
-
-   ```ruby
-   target 'App' do
-     capacitor_pods
-     pod 'Ws1SdkHybridCrypto', :podspec => '../../node_modules/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridCrypto.podspec'
-     pod 'Ws1SdkHybridAWSDK', :podspec => '../../node_modules/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridAWSDK.podspec'
-     # Add your Pods here
-   end
-   ```
-
-   With **Swift Package Manager** (the default from Capacitor 8), skip this step: the plugin's `Package.swift` depends on Omnissa's `iOS-WorkspaceONE-SDK` package.
-
-4. Run `npx cap sync ios`.
-
-No `AppDelegate` changes are needed: the plugin listens to the open-URL notifications Capacitor already posts. On a new CocoaPods app, the `pod install` that `npx cap add ios` runs fails until steps 1–3 are done; `npx cap sync ios` runs it again.
+```ruby
+target 'App' do
+  capacitor_pods
+  pod 'Ws1SdkHybridCrypto', :podspec => '../../node_modules/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridCrypto.podspec'
+  pod 'Ws1SdkHybridAWSDK', :podspec => '../../node_modules/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridAWSDK.podspec'
+end
+```
 
 ## Cordova setup
 
@@ -145,28 +136,20 @@ No `AppDelegate` changes are needed: the plugin listens to the open-URL notifica
 cordova plugin add ws1-sdk-hybrid
 ```
 
-Set the minimum OS versions in `config.xml`:
+That is the whole setup; nothing in `config.xml` or the native projects needs editing by hand.
 
-```xml
-<preference name="android-minSdkVersion" value="26" />
-<preference name="deployment-target" value="17.0" />
-<!-- cordova-ios 7 only: the plugin is written in Swift, and cordova-ios 7 sets no Swift version unless asked -->
-<preference name="SwiftVersion" value="5.0" />
-```
+**Android.** The plugin:
 
-The plugin does the rest of the setup itself.
-
-**Android:**
-
-- sets the application class in the manifest;
+- sets the application class and `allowBackup="false"` in the manifest;
 - adds the packaging excludes;
-- raises `compileSdk` to 35 if it is lower (cordova-android 13 defaults to 34);
-- an `after_prepare` hook makes the generated `MainActivity` extend `Ws1CordovaActivity`.
+- raises `minSdk` to 26 and `compileSdk` to 35 if they are lower (cordova-android 13 defaults to 24 and 34);
+- makes the generated `MainActivity` extend `Ws1CordovaActivity`, with an `after_prepare` hook.
 
 If your `MainActivity` extends something other than `CordovaActivity`, the hook leaves it alone and prints a warning: extend `io.github.lucidaquarian.ws1sdk.cordova.Ws1CordovaActivity` yourself.
 
-**iOS:**
+**iOS.** The plugin:
 
+- adds `<preference name="deployment-target" value="17.0" />` (if the app's is lower or unset) and `<preference name="SwiftVersion" value="5.0" />` (if unset) to `config.xml`, inside `<platform name="ios">`, with a hook that runs before the plugin installs its pods and before each prepare;
 - adds the callback scheme (`<bundle id>.awsdkcallback`) to the app's Info.plist;
 - adds the queried schemes, `AWAppIdentifierPrefix` and `NSFaceIDUsageDescription`;
 - adds the SDK pods to the Podfile.
@@ -183,7 +166,7 @@ The API is on `window.WS1Sdk` after `deviceready`. With a bundler, import it ins
 import { WS1Sdk } from 'ws1-sdk-hybrid/cordova';
 ```
 
-The CI jobs `android-cordova` and `ios-cordova` build fresh Cordova apps with these settings.
+The CI jobs `android-cordova` and `ios-cordova` create fresh Cordova apps with no preferences set, add the plugin and build them.
 
 ## Using the API
 
@@ -238,8 +221,8 @@ Every method returns a Promise. Failures are `WS1Error` objects with a `code` fr
 | `isCompromised()`, `isCompliant()`, `isEnrolled()` | `{ value: boolean }` | On iOS, `isCompliant` is `true` when no compliance policy applies. |
 | `registerPushToken({ token })` | nothing | FCM token on Android, APNs token (hex) on iOS. |
 | `openFile({ path })` | nothing | Plain path or `file://` URL. Android: the SDK's DLP-aware opener. iOS: the system "open in" menu. |
-| `encrypt({ data })`, `decrypt({ data })` | `{ value: string }` | UTF-8 text in, base64 out (and back). Need `initSuccess` first. |
-| `loadURL({ url })` | nothing | **iOS only.** Loads the URL with the SDK answering authentication challenges; the result arrives as `loadSuccess` / `loadFailure`. |
+| `encrypt({ data })`, `decrypt({ data })` | `{ value: string }` | UTF-8 text in, base64 out (and back). Need `initSuccess` first. On Android, `decrypt` rejects while the SDK has locked the app. |
+| `loadURL({ url })` | nothing | **iOS only.** Loads an `http`/`https` URL with the SDK answering authentication challenges (the user's enterprise credentials or certificate); the response body arrives as `loadSuccess` / `loadFailure`. Any script in the web view can call it, so do not load untrusted content in the app. |
 | `logout()`, `changePasscode()`, `lockSession()` | nothing | **Android only.** |
 | `addListener(event, fn)`, `removeAllListeners()` | a handle with `remove()` | See [Events](#events). |
 
@@ -336,19 +319,19 @@ Run `./gradlew ws1Info` (Capacitor: `./gradlew :ws1-sdk-hybrid:ws1Info`) to see 
 
 Omnissa publishes the iOS SDK as public GitHub releases, so nothing is bundled and no credentials are needed:
 
-- **Swift Package Manager:** `Package.swift` depends on [`iOS-WorkspaceONE-SDK`](https://github.com/euc-releases/iOS-WorkspaceONE-SDK) from 26.11.0, which brings the crypto module (`ws1-crypto-sdk`).
+- **Swift Package Manager:** `Package.swift` depends on [`iOS-WorkspaceONE-SDK`](https://github.com/euc-releases/iOS-WorkspaceONE-SDK) 26.11.0 exactly, which brings the crypto module (`ws1-crypto-sdk`).
 - **CocoaPods (Capacitor and Cordova):** `ios/pods` holds specs for `AWSDK.xcframework` and the crypto module's `fips.xcframework` at 26.11.0. CocoaPods downloads the release archives and checks the SHA-256 published in Omnissa's own `Package.swift` files.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| Every call rejects with `UNAVAILABLE` on Android | The application class is not `Ws1Application` (Android step 2). |
-| `initialize()` rejects with `UNAVAILABLE` on iOS | No callback URL scheme is registered (iOS step 2). |
-| Android manifest merger fails on `allowBackup` | Set `android:allowBackup="false"` (Android step 2). |
-| Android build fails with duplicate `META-INF/...` or `lib/*/libc++_shared.so` | Apply `ws1-app.gradle` (Android step 4). |
-| `pod install` says the specs need a higher minimum deployment target | Raise the deployment target and the Podfile `platform` to 17.0. |
-| cordova-ios 7 build fails with `SWIFT_VERSION '' is unsupported` | Add `<preference name="SwiftVersion" value="5.0" />`. |
+| Every call rejects with `UNAVAILABLE` on Android | The application class is not `Ws1Application`. Look for a `[ws1-sdk-hybrid] warn:` line in the `cap sync` output. |
+| `initialize()` rejects with `UNAVAILABLE` on iOS | No callback URL scheme is registered in Info.plist (see [Capacitor setup](#capacitor-setup)). |
+| Android manifest merger fails on `allowBackup` | Set `android:allowBackup="false"` on `<application>`. |
+| Android build fails with duplicate `META-INF/...` or `lib/*/libc++_shared.so` | Apply `ws1-app.gradle` in `android/app/build.gradle`. |
+| `pod install` says the specs need a higher minimum deployment target | Run `npx cap sync ios` (the hook raises it), or raise the deployment target and the Podfile `platform` to 17.0 yourself. |
+| cordova-ios 7 build fails with `SWIFT_VERSION '' is unsupported` | Run `cordova prepare ios` (the hook adds the preference), or add `<preference name="SwiftVersion" value="5.0" />` yourself. |
 | `initialize()` never settles | The SDK is waiting on, or blocking the app with, its own screens (login, Hub enrollment). Check that the device is enrolled and that the app has an SDK profile in the console. |
 
 ## Development
