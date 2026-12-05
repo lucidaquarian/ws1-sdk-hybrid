@@ -92,6 +92,9 @@ jobs:
         env:
           WS1_GITHUB_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
         run: npm run vendor:android
+      - name: Print the checksums of the vendored files
+        if: env.HAS_WS1_TOKEN == 'true'
+        run: node scripts/pin-vendored-repo.mjs
       - name: Upload the vendor manifest
         if: env.HAS_WS1_TOKEN == 'true' && always()
         uses: actions/upload-artifact@v4
