@@ -179,6 +179,24 @@ public class WS1CoreTest {
     }
 
     @Test
+    public void fileUrlsAreDecoded() {
+        assertEquals("/data/files/My Doc.pdf", WS1Core.localPath("file:///data/files/My%20Doc.pdf"));
+        assertEquals("/data/files/r\u00e9sum\u00e9.pdf", WS1Core.localPath("file:///data/files/r%C3%A9sum%C3%A9.pdf"));
+        assertEquals("/data/files/My Doc.pdf", WS1Core.localPath("file:///data/files/My Doc.pdf"));
+        assertEquals("/data/files/a.pdf", WS1Core.localPath("/data/files/a.pdf"));
+    }
+
+    @Test
+    public void lockIsEmittedOncePerLock() {
+        core.markLocked();
+        core.markLocked();
+        assertTrue(core.isLocked());
+        core.markUnlocked();
+        core.markUnlocked();
+        assertEquals(Arrays.asList("lock", "unlock"), events);
+    }
+
+    @Test
     public void cryptoNeedsInitSuccess() throws WS1Exception {
         core.setBackend(backend);
         assertEquals(WS1ErrorCode.NOT_INITIALIZED, codeOf(() -> core.encrypt("x")));

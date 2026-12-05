@@ -40,12 +40,15 @@ public final class WS1Core {
     private final WS1EventHub events = new WS1EventHub();
     private final Executor executor;
     private final Object lock = new Object();
+    /** Serializes start attempts without holding {@link #lock}, which the main thread takes. */
+    private final Object startLock = new Object();
     private final List<Callback<Void>> pendingInit = new ArrayList<>();
 
     private volatile WS1Backend backend;
     private volatile WS1Session session;
     private boolean started;
     private boolean ready;
+    private boolean locked;
 
     WS1Core(Executor executor) {
         this.executor = executor;
@@ -84,12 +87,12 @@ public final class WS1Core {
         executor.execute(() -> {
             WS1Exception failure = null;
             boolean done;
+            try {
+                ensureStarted();
+            } catch (WS1Exception e) {
+                failure = e;
+            }
             synchronized (lock) {
-                try {
-                    ensureStartedLocked();
-                } catch (WS1Exception e) {
-                    failure = e;
-                }
                 if (failure == null && !ready && backend.isReady()) markReadyLocked();
                 done = failure != null || ready;
                 if (!done) pendingInit.add(callback);
@@ -141,26 +144,34 @@ public final class WS1Core {
         return out;
     }
 
-    private void ensureStartedLocked() throws WS1Exception {
-        if (started) return;
+    /**
+     * Starts the backend once. The start can block (SDKManager.init), so it runs outside
+     * {@link #lock}: notifyReady() and isReady() are called on the main thread.
+     */
+    private void ensureStarted() throws WS1Exception {
         WS1Backend b = backend;
         if (b == null) throw new WS1Exception(WS1ErrorCode.UNAVAILABLE, NO_BACKEND_MESSAGE);
-        try {
-            b.start();
-            started = true;
-        } catch (Exception e) {
-            // Not cached: the Hub may be installed or the device enrolled later in this process.
-            String reason = messageOf(e);
-            events.emit("initFailure", reasonPayload(reason));
-            throw new WS1Exception(WS1ErrorCode.SDK_ERROR, reason);
+        synchronized (startLock) {
+            synchronized (lock) {
+                if (started) return;
+            }
+            try {
+                b.start();
+            } catch (Exception e) {
+                // Not cached: the Hub may be installed or the device enrolled later in this process.
+                String reason = messageOf(e);
+                events.emit("initFailure", reasonPayload(reason));
+                throw new WS1Exception(WS1ErrorCode.SDK_ERROR, reason);
+            }
+            synchronized (lock) {
+                started = true;
+            }
         }
     }
 
     private WS1Backend startedBackend() throws WS1Exception {
-        synchronized (lock) {
-            ensureStartedLocked();
-            return backend;
-        }
+        ensureStarted();
+        return backend;
     }
 
     // --- events from the lifecycle bridge ----------------------------------------------------
@@ -171,6 +182,33 @@ public final class WS1Core {
 
     public void emitUnlock() {
         events.emit("unlock", Collections.emptyMap());
+    }
+
+    /**
+     * Records that the SDK locked the app and emits lock, once per lock. Kept here rather than
+     * in the activity bridge so that a lock survives the activity being recreated.
+     */
+    public void markLocked() {
+        synchronized (lock) {
+            if (locked) return;
+            locked = true;
+        }
+        emitLock();
+    }
+
+    public boolean isLocked() {
+        synchronized (lock) {
+            return locked;
+        }
+    }
+
+    /** Clears the lock recorded by {@link #markLocked} and emits unlock, if it was locked. */
+    public void markUnlocked() {
+        synchronized (lock) {
+            if (!locked) return;
+            locked = false;
+        }
+        emitUnlock();
     }
 
     public void emitWipe() {
@@ -260,7 +298,7 @@ public final class WS1Core {
     /** Opens a local file (plain path or file:// URL) through the SDK's DLP-aware opener. */
     public void openFile(Activity activity, String path) throws WS1Exception {
         requireNonEmpty(path, "path");
-        String local = path.startsWith("file://") ? path.substring("file://".length()) : path;
+        String local = localPath(path);
         if (!new File(local).isFile()) {
             throw new WS1Exception(WS1ErrorCode.FILE_NOT_FOUND, "No file at " + path);
         }
@@ -340,6 +378,18 @@ public final class WS1Core {
             }
         }
         return (m == null || m.isEmpty()) ? e.getClass().getSimpleName() : m;
+    }
+
+    /** A plain path, or the path of a file: URL (percent-decoded, as file plugins produce them). */
+    static String localPath(String path) {
+        if (!path.startsWith("file:")) return path;
+        try {
+            String decoded = java.net.URI.create(path).getPath();
+            if (decoded != null && !decoded.isEmpty()) return decoded;
+        } catch (IllegalArgumentException ignored) {
+            // Not a valid URI (for example an unencoded space): use the text after the scheme.
+        }
+        return path.startsWith("file://") ? path.substring("file://".length()) : path.substring("file:".length());
     }
 
     private static void requireNonEmpty(String value, String name) throws WS1Exception {

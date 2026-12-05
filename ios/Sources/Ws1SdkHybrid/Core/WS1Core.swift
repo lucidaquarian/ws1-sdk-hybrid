@@ -21,6 +21,8 @@ public final class WS1Core: NSObject {
     private var configured = false
     private var setUpError: WS1Error?
     private var ready = false
+    /// The error of the last initial check, until a later check succeeds or initialize() reports it.
+    private var lastInitError: WS1Error?
     private var pendingInit: [(WS1Error?) -> Void] = []
     private var documentController: UIDocumentInteractionController?
     private let loader = WS1URLLoader()
@@ -74,7 +76,9 @@ public final class WS1Core: NSObject {
     }
 
     /// Completes once the SDK's initial check has finished: succeeds after initSuccess, fails
-    /// after initFailure. Safe to call repeatedly.
+    /// after initFailure. Safe to call repeatedly. If the check already failed before this call
+    /// (for example before JavaScript was ready), fails at once with that error and asks the SDK
+    /// to check again, so a later call waits for the new result.
     public func initialize(_ done: @escaping (WS1Error?) -> Void) {
         setUp()
         if let error = setUpError {
@@ -84,6 +88,12 @@ public final class WS1Core: NSObject {
         }
         if ready {
             done(nil)
+            return
+        }
+        if let error = lastInitError {
+            lastInitError = nil
+            done(error)
+            controller.start()
             return
         }
         pendingInit.append(done)
@@ -104,9 +114,12 @@ public final class WS1Core: NSObject {
         if let error = error {
             let failure = WS1Error.sdk(error, "SDK initialization failed")
             events.emit("initFailure", ["reason": failure.message])
+            // Kept for an initialize() call that comes later; already reported to the waiting ones.
+            lastInitError = waiting.isEmpty ? failure : nil
             waiting.forEach { $0(failure) }
             return
         }
+        lastInitError = nil
         if !ready {
             ready = true
             events.emit("initSuccess")
