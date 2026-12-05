@@ -109,32 +109,54 @@ jobs:
       fail-fast: false
       matrix:
         cordova-android: ['13.0.0', '14.0.1']
+    env:
+      WS1_PACKAGES_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
     steps:
+      - name: Skip without WS1_PACKAGES_TOKEN
+        if: env.WS1_PACKAGES_TOKEN == ''
+        run: echo "::notice::The Cordova build needs the vendored SDK; set the WS1_PACKAGES_TOKEN secret to run it."
       - uses: actions/checkout@v4
+        if: env.WS1_PACKAGES_TOKEN != ''
         with:
           path: plugin
       - uses: actions/setup-node@v4
+        if: env.WS1_PACKAGES_TOKEN != ''
         with:
           node-version: 22
       - uses: actions/setup-java@v4
+        if: env.WS1_PACKAGES_TOKEN != ''
         with:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+        if: env.WS1_PACKAGES_TOKEN != ''
         with:
           gradle-version: '8.7'
-      - name: Build the plugin JS
+      - name: Build the plugin JS and vendor the SDK
+        if: env.WS1_PACKAGES_TOKEN != ''
         working-directory: plugin
-        run: npm ci && npm run build
+        env:
+          WS1_GITHUB_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
+        run: npm ci && npm run build && npm run vendor:android
       - name: Create a Cordova app with the plugin
+        if: env.WS1_PACKAGES_TOKEN != ''
         run: |
           npm install -g cordova@12
           cordova create app com.example.ws1app WS1App --no-telemetry
           cd app
+          # The Workspace ONE SDK needs API 26.
+          sed -i 's#</widget>#    <preference name="android-minSdkVersion" value="26" />\n</widget>#' config.xml
           cordova platform add android@${{ matrix.cordova-android }} --no-telemetry
           cordova plugin add ../plugin --no-telemetry
-      - name: Build without the SDK
+      - name: Check the app setup
+        if: env.WS1_PACKAGES_TOKEN != ''
+        working-directory: app/platforms/android/app/src/main
+        run: |
+          grep -q 'android:name="io.github.lucidaquarian.ws1sdk.Ws1Application"' AndroidManifest.xml
+          grep -rq 'extends io.github.lucidaquarian.ws1sdk.cordova.Ws1CordovaActivity' java
+      - name: Build against the vendored SDK
+        if: env.WS1_PACKAGES_TOKEN != ''
         working-directory: app
         env:
-          WS1_SKIP_SDK: 'true'
+          WS1_REPOSITORY: vendored
         run: cordova build android --no-telemetry

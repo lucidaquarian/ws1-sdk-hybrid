@@ -28,8 +28,16 @@
             </feature>
         </config-file>
 
-        <source-file src="cordova/android/src/io/github/lucidaquarian/ws1sdk/cordova/WS1SdkCordovaPlugin.java"
-                     target-dir="src/io/github/lucidaquarian/ws1sdk/cordova"/>
+        <!-- The SDK's Application class (io.github.lucidaquarian.ws1sdk.Ws1Application extends AWApplication). -->
+        <edit-config file="AndroidManifest.xml" target="/manifest/application" mode="merge">
+            <application android:name="io.github.lucidaquarian.ws1sdk.Ws1Application"/>
+        </edit-config>
+
+        <!-- Makes the generated MainActivity extend Ws1CordovaActivity. -->
+        <hook type="after_prepare" src="cordova/hooks/android-main-activity.js"/>
+
+        <source-file src="android/src/main/java/io/github/lucidaquarian/ws1sdk/core/WS1Backend.java"
+                     target-dir="src/io/github/lucidaquarian/ws1sdk/core"/>
         <source-file src="android/src/main/java/io/github/lucidaquarian/ws1sdk/core/WS1Core.java"
                      target-dir="src/io/github/lucidaquarian/ws1sdk/core"/>
         <source-file src="android/src/main/java/io/github/lucidaquarian/ws1sdk/core/WS1ErrorCode.java"
@@ -40,6 +48,24 @@
                      target-dir="src/io/github/lucidaquarian/ws1sdk/core"/>
         <source-file src="android/src/main/java/io/github/lucidaquarian/ws1sdk/core/WS1Exception.java"
                      target-dir="src/io/github/lucidaquarian/ws1sdk/core"/>
+        <source-file src="android/src/main/java/io/github/lucidaquarian/ws1sdk/core/WS1Lists.java"
+                     target-dir="src/io/github/lucidaquarian/ws1sdk/core"/>
+        <source-file src="android/src/main/java/io/github/lucidaquarian/ws1sdk/core/WS1Session.java"
+                     target-dir="src/io/github/lucidaquarian/ws1sdk/core"/>
+        <source-file src="android/src/sdk/java/io/github/lucidaquarian/ws1sdk/Ws1Application.java"
+                     target-dir="src/io/github/lucidaquarian/ws1sdk"/>
+        <source-file src="android/src/sdk/java/io/github/lucidaquarian/ws1sdk/sdk/SdkBackend.java"
+                     target-dir="src/io/github/lucidaquarian/ws1sdk/sdk"/>
+        <source-file src="android/src/sdk/java/io/github/lucidaquarian/ws1sdk/sdk/SdkSettings.java"
+                     target-dir="src/io/github/lucidaquarian/ws1sdk/sdk"/>
+        <source-file src="android/src/sdk/java/io/github/lucidaquarian/ws1sdk/sdk/SdkState.java"
+                     target-dir="src/io/github/lucidaquarian/ws1sdk/sdk"/>
+        <source-file src="android/src/sdk/java/io/github/lucidaquarian/ws1sdk/sdk/WS1ActivityBridge.java"
+                     target-dir="src/io/github/lucidaquarian/ws1sdk/sdk"/>
+        <source-file src="cordova/android/src/io/github/lucidaquarian/ws1sdk/cordova/WS1SdkCordovaPlugin.java"
+                     target-dir="src/io/github/lucidaquarian/ws1sdk/cordova"/>
+        <source-file src="cordova/android/src/io/github/lucidaquarian/ws1sdk/cordova/Ws1CordovaActivity.java"
+                     target-dir="src/io/github/lucidaquarian/ws1sdk/cordova"/>
 
         <framework src="cordova/android/ws1sdk.gradle" custom="true" type="gradleReference"/>
     </platform>

@@ -39,7 +39,7 @@ public class WS1SdkCordovaPlugin extends CordovaPlugin {
                 subscribe(cb);
                 return true;
             case "initialize":
-                core.initialize(cordova.getActivity(), new WS1Core.Callback<Void>() {
+                core.initialize(new WS1Core.Callback<Void>() {
                     @Override
                     public void onSuccess(Void value) {
                         cb.success();
@@ -98,17 +98,17 @@ public class WS1SdkCordovaPlugin extends CordovaPlugin {
                 return guard(cb, () -> value(cb, core.decrypt(string(opts, "data"))));
             case "logout":
                 return guard(cb, () -> {
-                    core.logout(cordova.getActivity());
+                    core.logout();
                     cb.success();
                 });
             case "changePasscode":
                 return guard(cb, () -> {
-                    core.changePasscode(cordova.getActivity());
+                    core.changePasscode();
                     cb.success();
                 });
             case "lockSession":
                 return guard(cb, () -> {
-                    core.lockSession(cordova.getActivity());
+                    core.lockSession();
                     cb.success();
                 });
             default:
@@ -148,14 +148,19 @@ public class WS1SdkCordovaPlugin extends CordovaPlugin {
         onReset();
     }
 
-    private static boolean guard(CallbackContext cb, Op op) {
-        try {
-            op.run();
-        } catch (WS1Exception e) {
-            fail(cb, e);
-        } catch (JSONException e) {
-            fail(cb, new WS1Exception(WS1ErrorCode.SDK_ERROR, "JSON error: " + e.getMessage(), e));
-        }
+    /** Runs the action on Cordova's thread pool: most SDK calls are blocking IPC to the Hub app. */
+    private boolean guard(CallbackContext cb, Op op) {
+        cordova.getThreadPool().execute(() -> {
+            try {
+                op.run();
+            } catch (WS1Exception e) {
+                fail(cb, e);
+            } catch (JSONException e) {
+                fail(cb, new WS1Exception(WS1ErrorCode.SDK_ERROR, "JSON error: " + e.getMessage(), e));
+            } catch (RuntimeException e) {
+                fail(cb, new WS1Exception(WS1ErrorCode.SDK_ERROR, String.valueOf(e.getMessage()), e));
+            }
+        });
         return true;
     }
 
