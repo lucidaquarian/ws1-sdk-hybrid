@@ -72,6 +72,9 @@
     </platform>
 
     <platform name="ios">
+        <!-- deployment-target 17.0 and SwiftVersion in config.xml, before the pods are installed. -->
+        <hook type="before_plugin_install" src="cordova/hooks/ios-preferences.js"/>
+        <hook type="before_prepare" src="cordova/hooks/ios-preferences.js"/>
         <config-file target="config.xml" parent="/*">
             <feature name="WS1Sdk">
                 <param name="ios-package" value="WS1SdkCordovaPlugin"/>
