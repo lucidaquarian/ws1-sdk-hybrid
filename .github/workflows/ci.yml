@@ -61,9 +61,11 @@ jobs:
           - capacitor: 7
             gradle: '8.11.1'
             agp: '8.7.2'
+            compileSdk: 35
           - capacitor: 9
             gradle: '9.8.2'
             agp: '9.4.1'
+            compileSdk: 37
     env:
       WS1_PACKAGES_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
     steps:
@@ -83,7 +85,7 @@ jobs:
         with:
           gradle-version: ${{ matrix.gradle }}
       - name: Build and unit-test the wrapper without the SDK
-        run: gradle -p android assembleDebug testDebugUnitTest -Pws1.skipSdk=true -Pws1.agpVersion=${{ matrix.agp }}
+        run: gradle -p android assembleDebug testDebugUnitTest -Pws1.skipSdk=true -Pws1.agpVersion=${{ matrix.agp }} -PcompileSdkVersion=${{ matrix.compileSdk }}
       - name: Vendor the SDK (needs WS1_PACKAGES_TOKEN)
         if: env.WS1_PACKAGES_TOKEN != ''
         env:
@@ -91,7 +93,7 @@ jobs:
         run: npm run vendor:android
       - name: Build against the vendored SDK
         if: env.WS1_PACKAGES_TOKEN != ''
-        run: gradle -p android assembleDebug -Pws1.repository=vendored -Pws1.agpVersion=${{ matrix.agp }}
+        run: gradle -p android assembleDebug -Pws1.repository=vendored -Pws1.agpVersion=${{ matrix.agp }} -PcompileSdkVersion=${{ matrix.compileSdk }}
 
   android-cordova:
     name: cordova-android ${{ matrix.cordova-android }}

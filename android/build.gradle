@@ -3,6 +3,7 @@
 // below only matters for the standalone build (CI). Override it with -Pws1.agpVersion.
 ext {
     junitVersion = project.hasProperty('junitVersion') ? rootProject.ext.junitVersion : '4.13.2'
+    androidxAppCompatVersion = project.hasProperty('androidxAppCompatVersion') ? rootProject.ext.androidxAppCompatVersion : '1.7.0'
 }
 
 buildscript {
@@ -57,5 +58,7 @@ apply from: 'ws1-repositories.gradle'
 
 dependencies {
     implementation project(':capacitor-android')
+    // Plugin.getActivity() returns an AppCompatActivity; capacitor-android does not export AppCompat.
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     testImplementation "junit:junit:$junitVersion"
 }
