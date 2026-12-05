@@ -5,6 +5,8 @@
     "https://maven.pkg.github.com/euc-releases/Android-WorkspaceONE-SDK",
     "https://maven.pkg.github.com/euc-releases/ws1-intelligencesdk-sdk-android"
   ],
+  "$repositoryGroupsComment": "The SDK repositories (vendored, custom and GitHub Packages) serve only these groups and their subgroups, so no other dependency can be resolved from them. They are the groups of every file in ws1-sdk.lock.json; com.google.gson:gson:2.4 is hosted in the WS1 repositories under that non-standard group. Turn off with -Pws1.filterRepositories=false.",
+  "repositoryGroups": ["com.airwatch", "com.ws1", "com.google.gson"],
   "sdk": [
     {
       "excludes": [

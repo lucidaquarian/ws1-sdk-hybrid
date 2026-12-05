@@ -4,9 +4,15 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { checkVendoredRepo } from '../../scripts/check-vendored-repo.mjs';
 import { VendorError, vendor } from '../../scripts/vendor-android-maven.mjs';
+import { formatLock, lockFromManifest } from '../../scripts/pin-vendored-repo.mjs';
+
+/** Pins the vendored files, as the maintainer does after reviewing them. */
+const pin = (androidDir, result) =>
+  fs.writeFileSync(path.join(androidDir, 'ws1-sdk.lock.json'), formatLock(lockFromManifest(result)));
 
 const TOKEN = 'good-token';
 const pom = (g, a, v, body = '') =>
@@ -212,7 +218,9 @@ describe('vendor-android-maven', () => {
     fs.mkdirSync(outDir, { recursive: true });
     const m = manifest();
     fs.writeFileSync(path.join(androidDir, 'ws1-sdk.json'), JSON.stringify(m));
-    await vendor({ manifest: m, outDir, token: TOKEN, user: 'u' });
+    const result = await vendor({ manifest: m, outDir, token: TOKEN, user: 'u' });
+    expect(checkVendoredRepo(androidDir)[0]).toMatch(/ws1-sdk\.lock\.json is missing/);
+    pin(androidDir, result);
     expect(checkVendoredRepo(androidDir)).toEqual([]);
 
     fs.writeFileSync(path.join(outDir, 'com/vmware/ws1/intel/2.0.0/intel-2.0.0.aar'), 'tampered');
@@ -241,12 +249,43 @@ describe('vendor-android-maven', () => {
     fs.mkdirSync(outDir, { recursive: true });
     const m = manifest();
     fs.writeFileSync(path.join(androidDir, 'ws1-sdk.json'), JSON.stringify(m));
-    await vendor({ manifest: m, outDir, token: TOKEN, user: 'u' });
+    pin(androidDir, await vendor({ manifest: m, outDir, token: TOKEN, user: 'u' }));
     const manifestFile = path.join(outDir, 'ws1-vendor-manifest.json');
     const written = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
     written.warnings.push("com.example:lib:1.0.0: no aar/jar file found for packaging 'aar'");
     fs.writeFileSync(manifestFile, JSON.stringify(written));
     expect(checkVendoredRepo(androidDir)).toEqual(["com.example:lib:1.0.0: no aar/jar file found for packaging 'aar'"]);
+  });
+
+  it('refuses files that differ from the pinned checksums', async () => {
+    const androidDir = path.join(tmp, 'android-pinned');
+    const outDir = path.join(androidDir, 'maven-repo');
+    fs.mkdirSync(outDir, { recursive: true });
+    const m = manifest();
+    fs.writeFileSync(path.join(androidDir, 'ws1-sdk.json'), JSON.stringify(m));
+    const result = await vendor({ manifest: m, outDir, token: TOKEN, user: 'u' });
+    const lock = lockFromManifest(result);
+    const aar = 'com/vmware/ws1/intel/2.0.0/intel-2.0.0.aar';
+    const pom = 'com/vmware/ws1/intel/2.0.0/intel-2.0.0.pom';
+    // The package was replaced upstream after it was pinned: the manifest and the file agree,
+    // but not with the lock.
+    lock.files[aar] = '0'.repeat(64);
+    delete lock.files[pom];
+    lock.files['com/example/gone/1.0/gone-1.0.jar'] = '1'.repeat(64);
+    fs.writeFileSync(path.join(androidDir, 'ws1-sdk.lock.json'), formatLock(lock));
+    expect(checkVendoredRepo(androidDir).sort()).toEqual(
+      [
+        `${aar} differs from the checksum pinned in android/ws1-sdk.lock.json`,
+        `${pom} is not pinned in android/ws1-sdk.lock.json`,
+        'com/example/gone/1.0/gone-1.0.jar is pinned but was not vendored',
+      ].sort(),
+    );
+
+    fs.writeFileSync(
+      path.join(androidDir, 'ws1-sdk.lock.json'),
+      formatLock({ ...lockFromManifest(result), version: '0.9.0' }),
+    );
+    expect(checkVendoredRepo(androidDir)[0]).toMatch(/pins SDK 0\.9\.0, not 1\.0\.0/);
   });
 
   it('reports a missing vendored repo', () => {
@@ -272,5 +311,27 @@ describe('vendor-android-maven', () => {
     await expect(vendor({ manifest: m, outDir: path.join(tmp, 'repo3'), token: TOKEN, user: 'u' })).rejects.toThrow(
       /Not found in any WS1 repository: com\.airwatch\.android:awnetworklibrary:0\.0\.1/,
     );
+  });
+});
+
+describe('android/ws1-sdk.lock.json', () => {
+  const android = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../android');
+  const sdk = JSON.parse(fs.readFileSync(path.join(android, 'ws1-sdk.json'), 'utf8'));
+  const lock = JSON.parse(fs.readFileSync(path.join(android, 'ws1-sdk.lock.json'), 'utf8'));
+
+  it('pins the SDK version of ws1-sdk.json', () => {
+    expect(lock.version).toBe(sdk.version);
+    expect(Object.keys(lock.files).length).toBeGreaterThan(0);
+    for (const sha of Object.values(lock.files)) expect(sha).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('only has groups that the repository filter lets through', () => {
+    for (const file of Object.keys(lock.files)) {
+      const group = file.split('/').slice(0, -3).join('.');
+      expect(
+        sdk.repositoryGroups.some((g) => group === g || group.startsWith(`${g}.`)),
+        `${file} (group ${group})`,
+      ).toBe(true);
+    }
   });
 });

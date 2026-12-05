@@ -39,7 +39,7 @@ function writeFakeArtifact(repoDir, version = '1.0.0') {
  * Creates a project. `vendored`: write a vendored repo with that version.
  * `multi`: app project that depends on a :lib project which applies the script.
  */
-function makeProject({ vendored = null, multi = false } = {}) {
+function makeProject({ vendored = null, multi = false, manifest = FIXTURE_MANIFEST } = {}) {
   const dir = path.join(workRoot, `p${++counter}`);
   fs.rmSync(dir, { recursive: true, force: true });
   const pluginAndroid = path.join(dir, 'plugin/android');
@@ -48,7 +48,7 @@ function makeProject({ vendored = null, multi = false } = {}) {
     path.join(repoRoot, 'android/ws1-repositories.gradle'),
     path.join(pluginAndroid, 'ws1-repositories.gradle'),
   );
-  fs.writeFileSync(path.join(pluginAndroid, 'ws1-sdk.json'), JSON.stringify(FIXTURE_MANIFEST));
+  fs.writeFileSync(path.join(pluginAndroid, 'ws1-sdk.json'), JSON.stringify(manifest));
   if (vendored) {
     const repo = path.join(pluginAndroid, 'maven-repo');
     writeFakeArtifact(repo, vendored);
@@ -190,6 +190,25 @@ test('a failing gh is ignored and the guidance error is shown', () => {
   const r = gradle(dir, ['help', `-Pws1.ghCliPath=${gh}`]);
   assert.notEqual(r.code, 0);
   assert.match(r.out, /cannot resolve the Workspace ONE Android SDK/);
+});
+
+test('the SDK repositories serve the listed groups and their subgroups', () => {
+  const dir = makeProject({ vendored: '1.0.0', manifest: { ...FIXTURE_MANIFEST, repositoryGroups: ['com.airwatch'] } });
+  const r = gradle(dir, ['printClasspath', ...NO_GH]);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /CP:fake-1\.0\.0\.jar/);
+});
+
+test('the SDK repositories do not serve other groups, unless filtering is off', () => {
+  const dir = makeProject({
+    vendored: '1.0.0',
+    manifest: { ...FIXTURE_MANIFEST, repositoryGroups: ['com.airwatchx'] },
+  });
+  const r = gradle(dir, ['printClasspath', ...NO_GH]);
+  assert.notEqual(r.code, 0, r.out);
+  assert.match(r.out, /Could not (find|resolve)/);
+  const off = gradle(dir, ['printClasspath', '-Pws1.filterRepositories=false', ...NO_GH]);
+  assert.equal(off.code, 0, off.out);
 });
 
 test('custom mode resolves from ws1.mavenRepoUrl', () => {
