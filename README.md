@@ -1,8 +1,30 @@
 # ws1-sdk-hybrid
 
-A Capacitor and Cordova plugin that brings the **Omnissa Workspace ONE SDK** to hybrid apps on Android and iOS, with one Promise-based JavaScript API for both runtimes.
+[![npm](https://img.shields.io/npm/v/ws1-sdk-hybrid.svg)](https://www.npmjs.com/package/ws1-sdk-hybrid)
+[![CI](https://github.com/lucidaquarian/ws1-sdk-hybrid/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/lucidaquarian/ws1-sdk-hybrid/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/lucidaquarian/ws1-sdk-hybrid/blob/master/LICENSE)
+
+The **Omnissa Workspace ONE SDK** for **Capacitor** and **Cordova** apps on **Android** and **iOS**: one Promise-based, typed JavaScript API, automatic native setup, and no credentials needed to build.
+
+```bash
+npm install ws1-sdk-hybrid
+npx cap sync                       # Capacitor
+# or, in a Cordova app:
+cordova plugin add ws1-sdk-hybrid
+```
+
+```ts
+import { WS1Sdk } from 'ws1-sdk-hybrid';
+
+// Resolves once the SDK's enrollment check, login and passcode screens are done.
+await WS1Sdk.initialize();
+const { value: user } = await WS1Sdk.getUsername();
+const { value: canCopy } = await WS1Sdk.allowCopyPaste();
+```
 
 > **Not affiliated with or endorsed by Omnissa.** The Workspace ONE SDK binaries that ship in or are downloaded by this package are subject to the [Omnissa SDK License Agreement](https://www.omnissa.com/omnissa-sdk-agreement/).
+
+**Contents:** [What it does](#what-it-does) · [Requirements](#requirements) · [Capacitor setup](#capacitor-setup) · [Cordova setup](#cordova-setup) · [Using the API](#using-the-api) · [Methods](#methods) · [Events](#events) · [Error codes](#error-codes) · [Platform notes](#platform-notes) · [Migrating from ws1-sdk-cordova-plugin](#migrating-from-ws1-sdk-cordova-plugin) · [Where the SDK comes from](#where-the-sdk-comes-from) · [Troubleshooting](#troubleshooting)
 
 ## What it does
 
@@ -26,12 +48,12 @@ This plugin runs the native SDK inside your Capacitor or Cordova app and exposes
 
 ## Status
 
-| Platform | State |
-|---|---|
-| Android | Workspace ONE SDK 25.02.1. CI builds Capacitor and Cordova apps against the real SDK. |
-| iOS | Workspace ONE SDK 26.11.0. CI builds Capacitor (CocoaPods and Swift Package Manager) and Cordova apps against the real SDK. |
+| Platform | Workspace ONE SDK | Verified in CI |
+|---|---|---|
+| Android | 25.02.1 | Capacitor 7 and 9 apps, cordova-android 13 and 14 |
+| iOS | 26.11.0 | Capacitor 7 (CocoaPods), 8 and 9 (Swift Package Manager), cordova-ios 7 and 8 |
 
-Neither platform has been tested on a managed device yet. Treat this as a pre-release.
+CI builds fresh apps against the real SDK on every change. Behaviour on managed devices depends on your UEM console configuration; please report problems on [GitHub](https://github.com/lucidaquarian/ws1-sdk-hybrid/issues).
 
 ## Requirements
 
@@ -235,7 +257,7 @@ async function startWorkspaceOne() {
 }
 ```
 
-Every method returns a Promise. Failures are `WS1Error` objects with a `code` from `WS1ErrorCode` and a `message`. The typed API is in [src/definitions.ts](src/definitions.ts).
+Every method returns a Promise. Failures are `WS1Error` objects with a `code` from `WS1ErrorCode` and a `message`. The typed API is in [src/definitions.ts](https://github.com/lucidaquarian/ws1-sdk-hybrid/blob/master/src/definitions.ts).
 
 ### Methods
 
@@ -360,11 +382,11 @@ If no source is usable, the build stops with these instructions instead of a bar
 | `ws1.pluginDir` | `WS1_PLUGIN_DIR` | Cordova: location of the installed plugin, if not in `plugins/` or `node_modules/` |
 | `ws1.filterRepositories` | | `false` lets the SDK repositories serve any group (default `true`, see below) |
 
-Run `./gradlew ws1Info` (Capacitor: `./gradlew :ws1-sdk-hybrid:ws1Info`) to see which source is used. The SDK coordinates are in [android/ws1-sdk.json](android/ws1-sdk.json).
+Run `./gradlew ws1Info` (Capacitor: `./gradlew :ws1-sdk-hybrid:ws1Info`) to see which source is used. The SDK coordinates are in [android/ws1-sdk.json](https://github.com/lucidaquarian/ws1-sdk-hybrid/blob/master/android/ws1-sdk.json).
 
 **Integrity.**
 
-- The SHA-256 of every file in the bundled repository is pinned in [android/ws1-sdk.lock.json](android/ws1-sdk.lock.json). A release whose downloaded files differ from the pinned ones fails, so a package replaced on GitHub Packages cannot reach npm unnoticed.
+- The SHA-256 of every file in the bundled repository is pinned in [android/ws1-sdk.lock.json](https://github.com/lucidaquarian/ws1-sdk-hybrid/blob/master/android/ws1-sdk.lock.json). A release whose downloaded files differ from the pinned ones fails, so a package replaced on GitHub Packages cannot reach npm unnoticed.
 - The SDK repositories (bundled, proxy or GitHub Packages) serve only the Workspace ONE groups listed in `repositoryGroups` in `ws1-sdk.json` (`com.airwatch`, `com.ws1`, `com.google.gson`). Your app's other dependencies always come from your own repositories. If you override `ws1.sdkVersion` with a version that uses other groups, set `ws1.filterRepositories=false`.
 
 ### iOS
@@ -386,56 +408,12 @@ Omnissa publishes the iOS SDK as public GitHub releases, so nothing is bundled a
 | cordova-ios 7 build fails with `SWIFT_VERSION '' is unsupported` | Run `cordova prepare ios` (the hook adds the preference), or add `<preference name="SwiftVersion" value="5.0" />` yourself. |
 | `initialize()` never settles | The SDK is waiting on, or blocking the app with, its own screens (login, Hub enrollment). Check that the device is enrolled and that the app has an SDK profile in the console. |
 
-## Development
+## Contributing
 
-```bash
-npm ci
-```
-
-```bash
-npm run lint && npm run typecheck && npm test
-```
-
-```bash
-npm run test:gradle
-```
-
-`test:gradle` runs the repository-script tests with your local Gradle, offline.
-
-Build the Android library without the SDK (Android SDK required):
-
-```bash
-gradle -p android assembleDebug testDebugUnitTest -Pws1.skipSdk=true
-```
-
-Vendor the SDK locally (token with `read:packages`):
-
-```bash
-WS1_GITHUB_TOKEN=... npm run vendor:android
-```
-
-Design notes are in [docs/ASSESSMENT.md](docs/ASSESSMENT.md) and [docs/plans](docs/plans).
-
-### Releasing
-
-The `Release` workflow vendors the Android SDK, verifies it, packs the package, and optionally publishes. It runs on manual dispatch, or on pushing a `v*` tag that matches `package.json`. It needs these repository secrets:
-
-- `WS1_PACKAGES_TOKEN`: a GitHub token with `read:packages`, used to download the Android SDK.
-- `NPM_TOKEN`: only needed for publishing.
-
-`npm publish` refuses to run when the vendored repository is missing, incomplete, modified, or differs from the checksums pinned in `android/ws1-sdk.lock.json` (`scripts/check-vendored-repo.mjs`).
-
-To move to a new Android SDK version:
-
-1. Change `version` in `android/ws1-sdk.json`.
-2. Run `npm run vendor:android` (needs `WS1_GITHUB_TOKEN`).
-3. Review the result in `android/maven-repo/ws1-vendor-manifest.json`. Check the new groups against `repositoryGroups`.
-4. Run `node scripts/pin-vendored-repo.mjs --write` and commit `android/ws1-sdk.lock.json`. CI prints the same lock in the `Capacitor * Android library` jobs, so you can compare it with an independent download.
-
-The workflows pin every GitHub Action to a commit; Dependabot (`.github/dependabot.yml`) proposes updates.
+Development, testing and the release process are described in [CONTRIBUTING.md](https://github.com/lucidaquarian/ws1-sdk-hybrid/blob/master/CONTRIBUTING.md). Issues and pull requests are welcome on [GitHub](https://github.com/lucidaquarian/ws1-sdk-hybrid/issues).
 
 ## License
 
-The wrapper code is licensed under the [MIT License](LICENSE).
+The wrapper code is licensed under the [MIT License](https://github.com/lucidaquarian/ws1-sdk-hybrid/blob/master/LICENSE).
 
 The Workspace ONE SDK is not covered by it. The SDK is bundled in the published package for Android (`android/maven-repo`) and downloaded for iOS, and it is subject to the [Omnissa SDK License Agreement](https://www.omnissa.com/omnissa-sdk-agreement/).

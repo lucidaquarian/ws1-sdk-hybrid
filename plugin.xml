@@ -2,7 +2,7 @@
 <plugin xmlns="http://apache.org/cordova/ns/plugins/1.0"
         xmlns:android="http://schemas.android.com/apk/res/android"
         id="ws1-sdk-hybrid"
-        version="0.1.0">
+        version="1.0.0">
     <name>ws1-sdk-hybrid</name>
     <description>Unofficial Cordova and Capacitor wrapper for the Omnissa Workspace ONE SDK.</description>
     <license>MIT</license>
