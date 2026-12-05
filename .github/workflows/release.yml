@@ -2,7 +2,8 @@ name: Release
 
 # Builds the npm package with the vendored Workspace ONE Android SDK.
 # Requires the repository secret WS1_PACKAGES_TOKEN (GitHub token with read:packages).
-# Publishing additionally requires NPM_TOKEN and the "publish" input.
+# Publishing uses npm trusted publishing (OIDC) when it is configured for this workflow on
+# npmjs.com, and otherwise the NPM_TOKEN secret of the "release" environment.
 
 on:
   workflow_dispatch:
@@ -64,6 +65,9 @@ jobs:
         with:
           name: ws1-vendor-manifest
           path: android/maven-repo/ws1-vendor-manifest.json
+      - name: Use npm 11 (trusted publishing needs 11.5.1 or later)
+        if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.publish)
+        run: npm install -g npm@^11.5.1 && npm --version
       - name: Publish
         # A pushed v* tag, or a manual run with "publish" checked.
         if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.publish)
