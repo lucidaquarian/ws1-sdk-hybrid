@@ -107,6 +107,42 @@ public class WS1CoreTest {
     }
 
     @Test
+    public void readyFoundByALaterCallAlsoCompletesWaitingCalls() {
+        core.setBackend(backend);
+        Result first = initialize();
+        assertEquals(0, first.calls);
+        backend.ready = true;
+        Result second = initialize();
+        assertTrue(second.success);
+        assertTrue("the earlier call is not left waiting", first.success);
+        core.notifyReady();
+        assertEquals(1, first.calls);
+        assertEquals(Arrays.asList("initSuccess"), events);
+    }
+
+    @Test
+    public void gettersDoNotRepeatInitFailure() {
+        backend.startError = new IllegalStateException("Hub not installed");
+        core.setBackend(backend);
+        assertEquals(WS1ErrorCode.SDK_ERROR, codeOf(core::getGroupId));
+        assertEquals(WS1ErrorCode.SDK_ERROR, codeOf(core::getUsername));
+        assertTrue(events.isEmpty());
+        initialize();
+        assertEquals(Arrays.asList("initFailure"), events);
+    }
+
+    @Test
+    public void decryptIsRefusedWhileLocked() throws WS1Exception {
+        backend.ready = true;
+        core.setBackend(backend);
+        initialize();
+        core.markLocked();
+        assertEquals(WS1ErrorCode.SDK_ERROR, codeOf(() -> core.decrypt("x")));
+        core.markUnlocked();
+        core.decrypt("x");
+    }
+
+    @Test
     public void initFailureRejectsPendingCalls() {
         core.setBackend(backend);
         Result r = initialize();

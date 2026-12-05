@@ -293,8 +293,11 @@ public final class WS1Core: NSObject {
     /// Starts loading a URL through the SDK's authentication handling; the result arrives as
     /// loadSuccess (response body as UTF-8 text) or loadFailure.
     public func loadURL(_ urlString: String?) -> WS1Result<Void> {
-        guard let urlString = urlString, let url = URL(string: urlString), url.scheme != nil else {
-            return .failure(WS1Error(.invalidArgument, "'url' must be an absolute URL"))
+        // Only web URLs: URLSession also reads file: URLs, which would hand the app's own
+        // files to page scripts.
+        guard let urlString = urlString, let url = URL(string: urlString),
+              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http", url.host != nil else {
+            return .failure(WS1Error(.invalidArgument, "'url' must be an absolute http or https URL"))
         }
         if let error = checkSetUp() { return .failure(error) }
         loader.load(url) { [weak self] result in

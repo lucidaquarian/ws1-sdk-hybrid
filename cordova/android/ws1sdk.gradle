@@ -25,3 +25,15 @@ if (project.ext.has('cordovaConfig') && project.ext.cordovaConfig.COMPILE_SDK_VE
         project.ext.cordovaConfig.COMPILE_SDK_VERSION = ws1MinCompileSdk
     }
 }
+
+// The Workspace ONE SDK needs API 26. cordova-android 13 defaults minSdk to 24 and reads
+// cordovaConfig.MIN_SDK_VERSION in the same android {} block, so raise it the same way
+// (the same as android-minSdkVersion=26 in config.xml).
+def ws1MinSdk = 26
+if (project.ext.has('cordovaConfig') && project.ext.cordovaConfig.MIN_SDK_VERSION != null) {
+    def current = project.ext.cordovaConfig.MIN_SDK_VERSION as int
+    if (current < ws1MinSdk) {
+        logger.lifecycle("ws1-sdk-hybrid: raising minSdkVersion from ${current} to ${ws1MinSdk} (Workspace ONE SDK requirement)")
+        project.ext.cordovaConfig.MIN_SDK_VERSION = ws1MinSdk
+    }
+}

@@ -87,17 +87,27 @@ public final class WS1Core {
         executor.execute(() -> {
             WS1Exception failure = null;
             boolean done;
+            List<Callback<Void>> waiting = Collections.emptyList();
             try {
                 ensureStarted();
             } catch (WS1Exception e) {
                 failure = e;
             }
             synchronized (lock) {
-                if (failure == null && !ready && backend.isReady()) markReadyLocked();
+                if (failure == null && !ready && backend.isReady()) {
+                    markReadyLocked();
+                    // Calls that were waiting for notifyReady(), which now returns early.
+                    waiting = drainPendingLocked();
+                }
                 done = failure != null || ready;
                 if (!done) pendingInit.add(callback);
             }
-            if (failure != null) callback.onError(failure);
+            for (Callback<Void> cb : waiting) cb.onSuccess(null);
+            if (failure != null) {
+                // Only here: getters that retry the start fail on their own, without an event.
+                events.emit("initFailure", reasonPayload(failure.getMessage()));
+                callback.onError(failure);
+            }
             else if (done) callback.onSuccess(null);
         });
     }
@@ -109,8 +119,7 @@ public final class WS1Core {
     public void notifyReady() {
         List<Callback<Void>> waiting;
         synchronized (lock) {
-            if (ready) return;
-            markReadyLocked();
+            if (!ready) markReadyLocked();
             waiting = drainPendingLocked();
         }
         for (Callback<Void> cb : waiting) cb.onSuccess(null);
@@ -159,9 +168,7 @@ public final class WS1Core {
                 b.start();
             } catch (Exception e) {
                 // Not cached: the Hub may be installed or the device enrolled later in this process.
-                String reason = messageOf(e);
-                events.emit("initFailure", reasonPayload(reason));
-                throw new WS1Exception(WS1ErrorCode.SDK_ERROR, reason);
+                throw new WS1Exception(WS1ErrorCode.SDK_ERROR, messageOf(e));
             }
             synchronized (lock) {
                 started = true;
@@ -325,6 +332,8 @@ public final class WS1Core {
     public String decrypt(String data) throws WS1Exception {
         if (data == null) throw new WS1Exception(WS1ErrorCode.INVALID_ARGUMENT, "'data' must be a string");
         requireReady("decrypt");
+        // The SDK locked the app (passcode, inactivity): page scripts must not read protected data.
+        if (isLocked()) throw new WS1Exception(WS1ErrorCode.SDK_ERROR, "decrypt is not available while the app is locked");
         return sdk(b -> b.decrypt(data));
     }
 

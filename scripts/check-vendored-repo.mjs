@@ -21,6 +21,11 @@ export function checkVendoredRepo(androidDir) {
     const gav = `${entry.notation}:${sdk.version}`;
     if (!manifest.artifacts?.some((a) => a.gav === gav)) problems.push(`${gav} is not vendored`);
   }
+  // A missing .aar/.jar would make every app build fail; other warnings (sources jars,
+  // optional dependencies) are reported by the vendor run.
+  for (const w of manifest.warnings ?? []) {
+    if (/: no \S+ file found for packaging/.test(w)) problems.push(w);
+  }
   for (const artifact of manifest.artifacts ?? []) {
     const [group, name, version] = artifact.gav.split(':');
     const dir = path.join(repo, ...group.split('.'), name, version);

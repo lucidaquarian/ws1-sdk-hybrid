@@ -28,6 +28,7 @@
     "android/ws1-app.gradle",
     "android/ws1-sdk.json",
     "android/maven-repo/",
+    "capacitor/",
     "cordova/",
     "ios/",
     "Package.swift",
@@ -62,7 +63,8 @@
     "test": "vitest run",
     "test:gradle": "node test/gradle/run-gradle-tests.mjs",
     "vendor:android": "node scripts/vendor-android-maven.mjs",
-    "prepublishOnly": "npm run build && node scripts/check-vendored-repo.mjs"
+    "prepublishOnly": "npm run build && node scripts/check-vendored-repo.mjs",
+    "capacitor:update:before": "node capacitor/setup.mjs"
   },
   "peerDependencies": {
     "@capacitor/core": ">=7.0.0 <10.0.0"

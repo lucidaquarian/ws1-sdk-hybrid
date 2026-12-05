@@ -229,6 +229,26 @@ describe('vendor-android-maven', () => {
     );
   });
 
+  it('refuses unsafe Maven coordinates', async () => {
+    const outDir = path.join(tmp, 'repo-unsafe');
+    const m = { ...manifest(), sdk: [{ notation: 'com.airwatch.android:../../../escaped' }] };
+    await expect(vendor({ manifest: m, outDir, token: TOKEN, user: 'u' })).rejects.toThrow(/unsafe Maven coordinate/);
+  });
+
+  it('fails the integrity check when a binary could not be vendored', async () => {
+    const androidDir = path.join(tmp, 'android-missing-binary');
+    const outDir = path.join(androidDir, 'maven-repo');
+    fs.mkdirSync(outDir, { recursive: true });
+    const m = manifest();
+    fs.writeFileSync(path.join(androidDir, 'ws1-sdk.json'), JSON.stringify(m));
+    await vendor({ manifest: m, outDir, token: TOKEN, user: 'u' });
+    const manifestFile = path.join(outDir, 'ws1-vendor-manifest.json');
+    const written = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+    written.warnings.push("com.example:lib:1.0.0: no aar/jar file found for packaging 'aar'");
+    fs.writeFileSync(manifestFile, JSON.stringify(written));
+    expect(checkVendoredRepo(androidDir)).toEqual(["com.example:lib:1.0.0: no aar/jar file found for packaging 'aar'"]);
+  });
+
   it('reports a missing vendored repo', () => {
     const androidDir = path.join(tmp, 'empty-android');
     fs.mkdirSync(androidDir);
