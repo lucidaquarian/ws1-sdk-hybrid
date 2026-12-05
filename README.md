@@ -67,7 +67,7 @@ That is the whole setup. The plugin has a Capacitor hook (`capacitor:update:befo
 
 No `AppDelegate` changes are needed: the plugin listens to the open-URL notifications Capacitor already posts. With Swift Package Manager (the default from Capacitor 8), the plugin's `Package.swift` brings the SDK.
 
-Commit the changed native files as usual. The CI jobs `capacitor-app` and `ios-capacitor-app` create fresh Capacitor 7, 8 and 9 apps, run only `npx cap add`, and build them.
+Commit the changed native files as usual. Then call the API from your app code: see [In a Capacitor app](#in-a-capacitor-app). The CI jobs `capacitor-app` and `ios-capacitor-app` create fresh Capacitor 7, 8 and 9 apps, run only `npx cap add`, and build them.
 
 ### Options
 
@@ -160,47 +160,77 @@ To change the Face ID text:
 cordova plugin add ws1-sdk-hybrid --variable FACE_ID_USAGE_DESCRIPTION="..."
 ```
 
-The API is on `window.WS1Sdk` after `deviceready`. With a bundler, import it instead:
-
-```ts
-import { WS1Sdk } from 'ws1-sdk-hybrid/cordova';
-```
+The API is on `window.WS1Sdk` after `deviceready` (see [In a Cordova app](#in-a-cordova-app)).
 
 The CI jobs `android-cordova` and `ios-cordova` create fresh Cordova apps with no preferences set, add the plugin and build them.
 
 ## Using the API
 
+Both runtimes get the same `WS1Sdk` object, with the same methods, events and errors. Only the way you get it differs.
+
+### In a Capacitor app
+
+Import it from the package, in any framework (Angular, React, Vue, plain TypeScript):
+
 ```ts
-// Capacitor:
+import { Capacitor } from '@capacitor/core';
 import { WS1Sdk, WS1Error, WS1ErrorCode, parseCustomSettings } from 'ws1-sdk-hybrid';
-// Cordova with a bundler: from 'ws1-sdk-hybrid/cordova'. Without one: window.WS1Sdk after deviceready.
+```
 
-// 1. Listen for SDK events. Events emitted before a listener exists are kept and
-//    delivered to the first listener for that event.
-await WS1Sdk.addListener('lock', () => hideSensitiveData());
-await WS1Sdk.addListener('wipe', () => clearLocalData());
+- Start it once at app startup, for example in `main.ts`, an Angular `APP_INITIALIZER` or a root component's effect, before the app shows managed data (see the example below).
+- In the browser (`ionic serve`, `vite dev`) there is no SDK: every method rejects with `UNAVAILABLE`. Guard the startup with `Capacitor.isNativePlatform()` if the app must also run on the web.
+- `addListener` returns a handle; call `await handle.remove()` when a component that listens is destroyed.
 
-// 2. Wait for the SDK. The SDK shows its own screens (enrollment check, login, passcode)
-//    first; initialize() resolves when they are done and rejects if the SDK fails to start.
-try {
+### In a Cordova app
+
+Without a bundler, the API is on `window.WS1Sdk` once `deviceready` has fired:
+
+```js
+document.addEventListener('deviceready', async () => {
   await WS1Sdk.initialize();
-} catch (e) {
-  showBlockedScreen((e as WS1Error).message);
-  return;
-}
+  const { value: user } = await WS1Sdk.getUsername();
+});
+```
 
-// 3. Read what the console configured.
-const { value: user } = await WS1Sdk.getUsername();
-const { value: copyPaste } = await WS1Sdk.allowCopyPaste();
-const { value: raw } = await WS1Sdk.getCustomSettings();
-const settings = parseCustomSettings<{ featureX?: boolean }>(raw); // null if empty or not JSON
+With a bundler (webpack, Vite) and TypeScript types, import the Cordova entry instead. Call it only after `deviceready`:
 
-// 4. Act through the SDK.
-try {
-  await WS1Sdk.openFile({ path: reportPath });
-} catch (e) {
-  if (e instanceof WS1Error && e.code === WS1ErrorCode.FileNotFound) {
-    /* … */
+```ts
+import { WS1Sdk, WS1Error, WS1ErrorCode, parseCustomSettings } from 'ws1-sdk-hybrid/cordova';
+```
+
+### Example
+
+The same code works in both runtimes:
+
+```ts
+async function startWorkspaceOne() {
+  // 1. Listen for SDK events. Events emitted before a listener exists are kept and
+  //    delivered to the first listener for that event.
+  await WS1Sdk.addListener('lock', () => hideSensitiveData());
+  await WS1Sdk.addListener('wipe', () => clearLocalData());
+
+  // 2. Wait for the SDK. The SDK shows its own screens (enrollment check, login, passcode)
+  //    first; initialize() resolves when they are done and rejects if the SDK fails to start.
+  try {
+    await WS1Sdk.initialize();
+  } catch (e) {
+    showBlockedScreen((e as WS1Error).message);
+    return;
+  }
+
+  // 3. Read what the console configured.
+  const { value: user } = await WS1Sdk.getUsername();
+  const { value: copyPaste } = await WS1Sdk.allowCopyPaste();
+  const { value: raw } = await WS1Sdk.getCustomSettings();
+  const settings = parseCustomSettings<{ featureX?: boolean }>(raw); // null if empty or not JSON
+
+  // 4. Act through the SDK.
+  try {
+    await WS1Sdk.openFile({ path: reportPath });
+  } catch (e) {
+    if (e instanceof WS1Error && e.code === WS1ErrorCode.FileNotFound) {
+      /* … */
+    }
   }
 }
 ```
