@@ -21,9 +21,9 @@ export interface WS1EventMap {
   lock: Record<string, never>;
   /** The user unlocked the app. */
   unlock: Record<string, never>;
-  /** Network activity must stop (for example, offline access not allowed). */
+  /** iOS only: network activity must stop (for example, offline access not allowed). */
   stopNetworkActivity: { status: number };
-  /** Network activity may resume. */
+  /** iOS only: network activity may resume. */
   resumeNetworkActivity: Record<string, never>;
   /** iOS only: result of {@link WS1SdkPlugin.loadURL}. */
   loadSuccess: { response: string | null };

@@ -148,10 +148,14 @@ jobs:
           sed -i 's#</widget>#    <preference name="android-minSdkVersion" value="26" />\n</widget>#' config.xml
           cordova platform add android@${{ matrix.cordova-android }} --no-telemetry
           cordova plugin add ../plugin --no-telemetry
-      - name: Check the app setup
+      - name: Check the app setup after prepare
         if: env.WS1_PACKAGES_TOKEN != ''
-        working-directory: app/platforms/android/app/src/main
+        working-directory: app
         run: |
+          cordova prepare android --no-telemetry
+          cd platforms/android/app/src/main
+          grep -n '<application' AndroidManifest.xml
+          grep -rn 'class MainActivity' java
           grep -q 'android:name="io.github.lucidaquarian.ws1sdk.Ws1Application"' AndroidManifest.xml
           grep -rq 'extends io.github.lucidaquarian.ws1sdk.cordova.Ws1CordovaActivity' java
       - name: Build against the vendored SDK
