@@ -1,5 +1,5 @@
 {
-  "$comment": "Single source for the Workspace ONE Android SDK coordinates. Read by android/ws1-repositories.gradle (both runtimes) and scripts/vendor-android-maven.mjs. 'extra' holds only what the SDK does not already bring in at the same or a higher version (checked with the SDK introspection workflow against 25.02.1): work-runtime-ktx, which the SDK entry excludes but its event workers need, and legacy-preference-v14, which ws1-sdk-cordova-plugin adds for the SDK settings screens.",
+  "$comment": "Single source for the Workspace ONE Android SDK coordinates. Read by android/ws1-repositories.gradle (both runtimes) and scripts/vendor-android-maven.mjs. 'extra' holds only what the SDK does not already bring in at the same or a higher version (checked with the SDK introspection workflow against 25.02.1): work-runtime-ktx, which the SDK entry excludes but its event workers need, and legacy-preference-v14, which ws1-sdk-cordova-plugin adds for the SDK settings screens. The SDK entry excludes the pre-AndroidX com.android.support group: one SDK module still declares support-v4 28, whose classes clash with AndroidX; scripts/sdk-introspect.sh checks that no SDK class references android.support.",
   "version": "25.02.1",
   "repositories": [
     "https://maven.pkg.github.com/euc-releases/Android-WorkspaceONE-SDK",
@@ -15,6 +15,9 @@
         {
           "group": "androidx.lifecycle",
           "module": "lifecycle-runtime"
+        },
+        {
+          "group": "com.android.support"
         }
       ],
       "notation": "com.airwatch.android:awnetworklibrary"

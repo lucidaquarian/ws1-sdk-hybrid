@@ -186,7 +186,8 @@ if ((project.findProperty('ws1ApplyRepositoriesToAllProjects') ?: false) as bool
 def configurationName = (project.findProperty('ws1DependencyConfiguration') ?: 'implementation').toString()
 def addDep = { String notation, List excludes ->
     project.dependencies.add(configurationName, notation) { dep ->
-        (excludes ?: []).each { ex -> dep.exclude(group: ex.group, module: ex.module) }
+        // An exclude without "module" removes the whole group.
+        (excludes ?: []).each { ex -> dep.exclude(ex.module ? [group: ex.group, module: ex.module] : [group: ex.group]) }
     }
 }
 ws1Manifest.sdk.each { entry -> addDep("${entry.notation}:${sdkVersion}".toString(), entry.excludes) }

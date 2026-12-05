@@ -100,6 +100,11 @@ for spec in "${BYTECODE[@]}"; do
     show { print }' | grep -E '^  [a-z]|invoke|getstatic|instanceof|new |ldc' | head -150
 done
 
+echo "=== SDK CLASSES THAT REFERENCE THE PRE-ANDROIDX SUPPORT LIBRARY (android/support/)"
+# ws1-sdk.json excludes com.android.support; this list must stay empty for that to be safe.
+grep -rl --include='*.class' 'android/support/' . | grep -v '^\./android/support/' | sed 's#^\./##' | sort | head -50 || true
+echo "(end of list)"
+
 echo "=== METHODS MENTIONING lock / wipe / clear / timeout / session (public API, com.airwatch.*)"
 find com/airwatch -name '*.class' ! -name '*$[0-9]*' | sed 's#\.class$##; s#/#.#g' | sort > "$WORK/all.txt"
 xargs -a "$WORK/all.txt" -n 200 javap -public -cp . 2>/dev/null \

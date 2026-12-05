@@ -14,9 +14,14 @@ if (ws1Script == null) {
 apply from: ws1Script
 
 // The Workspace ONE SDK's resources use API 35 attributes. cordova-android 13 compiles
-// against 34 by default; raise it (the same as android-compileSdkVersion=35 in config.xml).
+// against 34 by default. Its android {} block, which comes after this file in the app's
+// build.gradle, reads cordovaConfig.COMPILE_SDK_VERSION, so raise that (the same as
+// android-compileSdkVersion=35 in config.xml).
 def ws1MinCompileSdk = 35
-if ((android.compileSdk ?: 0) < ws1MinCompileSdk) {
-    logger.lifecycle("ws1-sdk-hybrid: raising compileSdk from ${android.compileSdk} to ${ws1MinCompileSdk} (Workspace ONE SDK requirement)")
-    android.compileSdk = ws1MinCompileSdk
+if (project.ext.has('cordovaConfig') && project.ext.cordovaConfig.COMPILE_SDK_VERSION != null) {
+    def current = project.ext.cordovaConfig.COMPILE_SDK_VERSION as int
+    if (current < ws1MinCompileSdk) {
+        logger.lifecycle("ws1-sdk-hybrid: raising compileSdkVersion from ${current} to ${ws1MinCompileSdk} (Workspace ONE SDK requirement)")
+        project.ext.cordovaConfig.COMPILE_SDK_VERSION = ws1MinCompileSdk
+    }
 }
