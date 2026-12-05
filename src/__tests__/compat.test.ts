@@ -136,6 +136,23 @@ describe('airwatch compatibility layer', () => {
     expect(first).toHaveBeenCalledTimes(2);
   });
 
+  it('supports the usual upstream pattern: username from the initSuccess event', async () => {
+    const { sdk, emit } = fakeSdk();
+    const aw = createAirwatchCompat(sdk);
+    const names: unknown[] = [];
+    aw.setSDKEventListener((event) => {
+      if (event === 'initSuccess')
+        aw.username(
+          (name) => names.push(name),
+          (err) => names.push(`error: ${err}`),
+        );
+    });
+    await flush();
+    emit('initSuccess', {});
+    await flush();
+    expect(names).toEqual(['alice']);
+  });
+
   it('does not surface an initialize rejection (initFailure arrives as an event)', async () => {
     const { sdk } = fakeSdk({ initialize: vi.fn().mockRejectedValue(new Error('not enrolled')) });
     const aw = createAirwatchCompat(sdk);

@@ -313,7 +313,23 @@ window.plugins.airwatch.setSDKEventListener((event, data) => { /* initSuccess, l
 window.plugins.airwatch.username((name) => console.log(name), (err) => console.error(err));
 ```
 
-- `setSDKEventListener` subscribes to every event and starts the SDK.
+The usual upstream pattern works as before:
+
+```js
+window.plugins.airwatch.setSDKEventListener(function (event, eventData) {
+  if (event === 'initSuccess') {
+    window.plugins.airwatch.username(
+      function (username) { /* signed-in user */ },
+      function (error) { /* message string */ },
+    );
+  } else if (event === 'initFailure') {
+    /* the SDK could not start: eventData.reason */
+  }
+});
+```
+
+- `setSDKEventListener` subscribes to every event and starts the SDK. The callback gets `(eventName, eventData)` as upstream; `eventData` is always an object (upstream Android passed none).
+- `username` calls the success callback with the name, or with `null` when the SDK has none (upstream iOS called no callback at all then).
 - `openFile` failures report `1` (no path) or `2` (file not found), as in the original plugin.
 - Both APIs share one native event channel, so they can be used side by side while you migrate.
 
