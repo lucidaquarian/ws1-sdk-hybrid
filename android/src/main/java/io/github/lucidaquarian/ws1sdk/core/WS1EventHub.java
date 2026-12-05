@@ -32,16 +32,17 @@ public final class WS1EventHub {
     private final Map<String, Integer> pendingCounts = new HashMap<>();
     private WS1EventSink sink;
 
-    /** Attaches a sink (replacing any previous one) and flushes buffered events to it. */
-    public void attach(WS1EventSink newSink) {
-        List<Pending> flush;
-        synchronized (this) {
-            sink = newSink;
-            if (newSink == null) return;
-            flush = new ArrayList<>(pending);
-            pending.clear();
-            pendingCounts.clear();
-        }
+    /**
+     * Attaches a sink (replacing any previous one) and flushes buffered events to it. Events
+     * are delivered while holding the hub's monitor, so an event emitted on another thread
+     * during the flush cannot overtake older buffered ones. Sinks must not block.
+     */
+    public synchronized void attach(WS1EventSink newSink) {
+        sink = newSink;
+        if (newSink == null) return;
+        List<Pending> flush = new ArrayList<>(pending);
+        pending.clear();
+        pendingCounts.clear();
         for (Pending p : flush) newSink.onEvent(p.name, p.data);
     }
 
@@ -58,9 +59,8 @@ public final class WS1EventHub {
         Map<String, Object> copy = data == null
                 ? Collections.<String, Object>emptyMap()
                 : Collections.unmodifiableMap(new LinkedHashMap<>(data));
-        WS1EventSink target;
         synchronized (this) {
-            target = sink;
+            WS1EventSink target = sink;
             if (target == null) {
                 int count = pendingCounts.containsKey(eventName) ? pendingCounts.get(eventName) : 0;
                 if (count >= MAX_PENDING_PER_EVENT) {
@@ -77,7 +77,7 @@ public final class WS1EventHub {
                 pendingCounts.put(eventName, count + 1);
                 return;
             }
+            target.onEvent(eventName, copy);
         }
-        target.onEvent(eventName, copy);
     }
 }

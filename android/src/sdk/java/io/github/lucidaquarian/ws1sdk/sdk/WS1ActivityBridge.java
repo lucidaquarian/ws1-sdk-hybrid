@@ -26,7 +26,6 @@ public final class WS1ActivityBridge implements SDKBaseActivityDelegate.Callback
     private final Activity activity;
     private final WS1Core core = WS1Core.getInstance();
     private SDKGatewayActivityDelegate delegate;
-    private boolean locked;
 
     public WS1ActivityBridge(Activity activity) {
         this.activity = activity;
@@ -49,10 +48,7 @@ public final class WS1ActivityBridge implements SDKBaseActivityDelegate.Callback
         SdkState.watch(core);
         if (delegate.isAppReady() && SdkState.isConfigured()) {
             core.notifyReady();
-            if (locked && delegate.isSessionValid()) {
-                locked = false;
-                core.emitUnlock();
-            }
+            if (core.isLocked() && delegate.isSessionValid()) core.markUnlocked();
         }
     }
 
@@ -94,13 +90,7 @@ public final class WS1ActivityBridge implements SDKBaseActivityDelegate.Callback
 
     @Override
     public void onTimeOut(SDKBaseActivityDelegate d) {
-        markLocked();
-    }
-
-    private void markLocked() {
-        if (locked) return;
-        locked = true;
-        core.emitLock();
+        core.markLocked();
     }
 
     // --- WS1Session (called from the adapters' threads) ----------------------------------------
@@ -118,7 +108,7 @@ public final class WS1ActivityBridge implements SDKBaseActivityDelegate.Callback
     @Override
     public void lockSession() {
         activity.runOnUiThread(() -> {
-            markLocked();
+            core.markLocked();
             delegate.lockSession();
         });
     }
