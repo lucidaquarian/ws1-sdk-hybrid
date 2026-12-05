@@ -65,6 +65,10 @@ export interface WS1SdkPlugin {
   /**
    * Starts the SDK if it is not already running and resolves once a result is
    * known: resolves on `initSuccess`, rejects with `SDK_ERROR` on `initFailure`.
+   *
+   * On Android, `initFailure` is only reported when the SDK cannot start at all.
+   * When the SDK blocks the app (device not enrolled, access denied), it keeps its
+   * own screen in front and the promise stays pending.
    * Events emitted before any listener was attached are buffered natively and
    * delivered to the first listener of that event.
    */
@@ -73,6 +77,7 @@ export interface WS1SdkPlugin {
   // Connection information
   getGroupId(): Promise<WS1StringResult>;
   getUsername(): Promise<WS1StringResult>;
+  /** The Device Services server: `https://host` on iOS, as the SDK reports it on Android. */
   getServerName(): Promise<WS1StringResult>;
 
   // Restrictions payload

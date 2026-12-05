@@ -228,8 +228,8 @@ Every method returns a Promise. Failures are `WS1Error` objects with a `code` fr
 
 | Method | Resolves with | Notes |
 |---|---|---|
-| `initialize()` | nothing | Resolves on `initSuccess`, rejects (`SDK_ERROR`) on `initFailure`. Safe to call more than once. |
-| `getGroupId()`, `getUsername()`, `getServerName()` | `{ value: string \| null }` | Enrollment details. On iOS, `getServerName` is `https://host`. |
+| `initialize()` | nothing | Resolves on `initSuccess`, rejects (`SDK_ERROR`) on `initFailure`. Safe to call more than once. See the platform notes for when it can stay pending. |
+| `getGroupId()`, `getUsername()`, `getServerName()` | `{ value: string \| null }` | Enrollment details. `getServerName` is `https://host` on iOS and the SDK's own value on Android (often a bare host). |
 | `allowCopyPaste()` | `{ value: boolean }` | `true` unless data loss prevention is on and blocks copy out. |
 | `restrictDocumentToApps()` | `{ value: boolean }` | Data loss prevention "open in" restriction. |
 | `getAllowedApplications()` | `{ applications: string[] }` | Apps documents may be opened in. |
@@ -273,6 +273,7 @@ A method that exists only on the other platform rejects with `UNSUPPORTED_PLATFO
 **Android**
 
 - On launch, the SDK shows its own splash and login screens when needed, then returns to `MainActivity`.
+- `initFailure` fires (and `initialize()` rejects) only when the SDK cannot start at all. When the SDK blocks the app, for example on a device that is not enrolled, it keeps its own screen in front and `initialize()` stays pending.
 - `lock` fires on the SDK's inactivity timeout and on `lockSession()`. `unlock` fires when the user is back in the app with a valid session.
 - `wipe` fires when the console sends a clear-data command.
 - On Android the SDK enforces offline access itself, so there are no network events.
@@ -281,6 +282,7 @@ A method that exists only on the other platform rejects with `UNSUPPORTED_PLATFO
 
 - The plugin configures the SDK when the app launches, starts it each time the app becomes active, and passes the URLs the app is opened with to it.
 - Profile values reject with `NOT_INITIALIZED` until the SDK has received its profile.
+- If the SDK's initial check fails before `initialize()` is called, `initialize()` rejects at once with that error and asks the SDK to check again; call it again to wait for the new result.
 - `openFile` shows the system "open in" menu. If your app must enforce the document restriction, check `restrictDocumentToApps()` and `getAllowedApplications()` before calling it.
 
 ## Migrating from `ws1-sdk-cordova-plugin`
@@ -347,7 +349,7 @@ Omnissa publishes the iOS SDK as public GitHub releases, so nothing is bundled a
 | Android build fails with duplicate `META-INF/...` or `lib/*/libc++_shared.so` | Apply `ws1-app.gradle` (Android step 4). |
 | `pod install` says the specs need a higher minimum deployment target | Raise the deployment target and the Podfile `platform` to 17.0. |
 | cordova-ios 7 build fails with `SWIFT_VERSION '' is unsupported` | Add `<preference name="SwiftVersion" value="5.0" />`. |
-| `initialize()` never settles | The SDK is waiting on its own screens (login, Hub enrollment). Check that the device is enrolled and that the app has an SDK profile in the console. |
+| `initialize()` never settles | The SDK is waiting on, or blocking the app with, its own screens (login, Hub enrollment). Check that the device is enrolled and that the app has an SDK profile in the console. |
 
 ## Development
 
