@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LOCK_NAME, lockFromManifest } from './pin-vendored-repo.mjs';
 
 export function checkVendoredRepo(androidDir) {
   const problems = [];
@@ -38,6 +39,37 @@ export function checkVendoredRepo(androidDir) {
       const sha = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
       if (sha !== f.sha256) problems.push(`checksum mismatch for ${path.relative(repo, file)}`);
     }
+  }
+  problems.push(...checkLock(androidDir, manifest));
+  return problems;
+}
+
+/**
+ * Compares the vendored files with the checksums pinned in android/ws1-sdk.lock.json, so that
+ * a file replaced on GitHub Packages after it was reviewed is not published.
+ */
+function checkLock(androidDir, manifest) {
+  const lockPath = path.join(androidDir, LOCK_NAME);
+  if (!fs.existsSync(lockPath)) {
+    return [
+      `android/${LOCK_NAME} is missing: review the vendored SDK, then run node scripts/pin-vendored-repo.mjs --write`,
+    ];
+  }
+  const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+  if (lock.version !== manifest.version) {
+    return [
+      `android/${LOCK_NAME} pins SDK ${lock.version}, not ${manifest.version}: review the vendored SDK, then run node scripts/pin-vendored-repo.mjs --write`,
+    ];
+  }
+  const problems = [];
+  const actual = lockFromManifest(manifest).files;
+  for (const [file, sha] of Object.entries(actual)) {
+    if (!(file in lock.files)) problems.push(`${file} is not pinned in android/${LOCK_NAME}`);
+    else if (lock.files[file] !== sha)
+      problems.push(`${file} differs from the checksum pinned in android/${LOCK_NAME}`);
+  }
+  for (const file of Object.keys(lock.files)) {
+    if (!(file in actual)) problems.push(`${file} is pinned but was not vendored`);
   }
   return problems;
 }

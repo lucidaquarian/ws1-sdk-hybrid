@@ -23,6 +23,7 @@
  *   ws1.useGhCli          use `gh auth token` as a last resort         (default true)
  *   ws1.ghCliPath         path to the gh executable                    WS1_GH_CLI      (default gh)
  *   ws1.skipSdk           true: add no repositories or SDK dependencies WS1_SKIP_SDK
+ *   ws1.filterRepositories false: let the SDK repositories serve any group (default true)
  *   ws1.skipExtraDependencies  true: add only the SDK, not the 'extra' list (diagnostics)
  *                         (only for compiling the wrapper itself without the SDK, e.g. in CI)
  * Legacy github.user / github.token (from ws1-sdk-cordova-plugin) are honoured, and so
@@ -143,17 +144,30 @@ Pick one of:
    (GitHub requires a token for GitHub Packages even when the package is public.)"""
 }
 
+// The SDK repositories serve only the groups listed in ws1-sdk.json (repositoryGroups and
+// their subgroups), so that no other dependency of the app can be resolved from them.
+def ws1Groups = ((ws1Setting('ws1.filterRepositories', null) ?: 'true') == 'true') ? ((ws1Manifest.repositoryGroups ?: []) as List<String>) : []
+def ws1Content = { repo ->
+    if (ws1Groups) {
+        repo.content { c ->
+            ws1Groups.each { String g -> c.includeGroupByRegex(java.util.regex.Pattern.quote(g) + '(\\..*)?') }
+        }
+    }
+}
+
 def ws1Repos = { RepositoryHandler repos ->
     if ('vendored' in sources) {
         repos.maven {
             name = 'ws1Vendored'
             url = ws1VendoredDir.toURI()
+            ws1Content(delegate)
         }
     }
     if ('custom' in sources) {
         repos.maven {
             name = 'ws1Custom'
             url = customUrl
+            ws1Content(delegate)
             if (customUser || customPassword) {
                 credentials {
                     username = customUser ?: ''
@@ -167,6 +181,7 @@ def ws1Repos = { RepositoryHandler repos ->
             repos.maven {
                 name = "ws1GitHubPackages${i}"
                 url = repoUrl
+                ws1Content(delegate)
                 credentials {
                     username = ghUser
                     password = ghToken

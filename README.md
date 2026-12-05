@@ -358,8 +358,14 @@ If no source is usable, the build stops with these instructions instead of a bar
 | `ws1.github.user` / `ws1.github.token` | `WS1_GITHUB_USER` / `WS1_GITHUB_TOKEN` | GitHub Packages |
 | `ws1.useGhCli` / `ws1.ghCliPath` | `WS1_GH_CLI` | GitHub CLI fallback (default on) and its path |
 | `ws1.pluginDir` | `WS1_PLUGIN_DIR` | Cordova: location of the installed plugin, if not in `plugins/` or `node_modules/` |
+| `ws1.filterRepositories` | | `false` lets the SDK repositories serve any group (default `true`, see below) |
 
 Run `./gradlew ws1Info` (Capacitor: `./gradlew :ws1-sdk-hybrid:ws1Info`) to see which source is used. The SDK coordinates are in [android/ws1-sdk.json](android/ws1-sdk.json).
+
+**Integrity.**
+
+- The SHA-256 of every file in the bundled repository is pinned in [android/ws1-sdk.lock.json](android/ws1-sdk.lock.json). A release whose downloaded files differ from the pinned ones fails, so a package replaced on GitHub Packages cannot reach npm unnoticed.
+- The SDK repositories (bundled, proxy or GitHub Packages) serve only the Workspace ONE groups listed in `repositoryGroups` in `ws1-sdk.json` (`com.airwatch`, `com.ws1`, `com.google.gson`). Your app's other dependencies always come from your own repositories. If you override `ws1.sdkVersion` with a version that uses other groups, set `ws1.filterRepositories=false`.
 
 ### iOS
 
@@ -417,7 +423,16 @@ The `Release` workflow vendors the Android SDK, verifies it, packs the package, 
 - `WS1_PACKAGES_TOKEN`: a GitHub token with `read:packages`, used to download the Android SDK.
 - `NPM_TOKEN`: only needed for publishing.
 
-`npm publish` refuses to run when the vendored repository is missing, incomplete or modified (`scripts/check-vendored-repo.mjs`).
+`npm publish` refuses to run when the vendored repository is missing, incomplete, modified, or differs from the checksums pinned in `android/ws1-sdk.lock.json` (`scripts/check-vendored-repo.mjs`).
+
+To move to a new Android SDK version:
+
+1. Change `version` in `android/ws1-sdk.json`.
+2. Run `npm run vendor:android` (needs `WS1_GITHUB_TOKEN`).
+3. Review the result in `android/maven-repo/ws1-vendor-manifest.json`. Check the new groups against `repositoryGroups`.
+4. Run `node scripts/pin-vendored-repo.mjs --write` and commit `android/ws1-sdk.lock.json`. CI prints the same lock in the `Capacitor * Android library` jobs, so you can compare it with an independent download.
+
+The workflows pin every GitHub Action to a commit; Dependabot (`.github/dependabot.yml`) proposes updates.
 
 ## License
 
