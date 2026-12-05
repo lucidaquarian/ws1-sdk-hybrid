@@ -7,6 +7,9 @@ const fs = require('fs');
 const path = require('path');
 
 const BASE = 'io.github.lucidaquarian.ws1sdk.cordova.Ws1CordovaActivity';
+// cordova-android finds MainActivity by searching for /extends\s+CordovaActivity/ on every
+// prepare, so that text is kept in a comment.
+const MARKER = '/* ws1-sdk-hybrid: was extends CordovaActivity */';
 
 function findMainActivities(dir) {
   if (!fs.existsSync(dir)) return [];
@@ -19,7 +22,7 @@ function findMainActivities(dir) {
 
 function patch(source) {
   if (source.includes(`extends ${BASE}`)) return source;
-  return source.replace(/\bextends\s+(?:org\.apache\.cordova\.)?CordovaActivity\b/, `extends ${BASE}`);
+  return source.replace(/\bextends\s+(?:org\.apache\.cordova\.)?CordovaActivity\b/, `extends ${BASE} ${MARKER}`);
 }
 
 module.exports = function (context) {

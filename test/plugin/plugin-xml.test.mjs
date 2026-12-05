@@ -58,14 +58,19 @@ describe('cordova/hooks/android-main-activity.js', () => {
     expect(out).toContain('import org.apache.cordova.*;');
   });
 
+  it('keeps the text cordova-android uses to find MainActivity', () => {
+    // cordova-android lib/prepare.js: /extends\s+CordovaActivity/
+    expect(/extends\s+CordovaActivity/.test(patch(generated))).toBe(true);
+  });
+
   it('is idempotent', () => {
     const once = patch(generated);
     expect(patch(once)).toBe(once);
   });
 
   it('accepts the fully qualified base class', () => {
-    expect(patch('class MainActivity extends org.apache.cordova.CordovaActivity {}')).toBe(
-      `class MainActivity extends ${BASE} {}`,
+    expect(patch('class MainActivity extends org.apache.cordova.CordovaActivity {}')).toMatch(
+      new RegExp(`^class MainActivity extends ${BASE.replace(/\./g, '\\.')} /\\*.*\\*/ \\{\\}$`),
     );
   });
 
