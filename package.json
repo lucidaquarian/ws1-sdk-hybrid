@@ -1,6 +1,6 @@
 {
-  "name": "ws1-sdk-hybrid",
-  "version": "1.0.0",
+  "name": "@lucidaquarian/ws1-sdk-hybrid",
+  "version": "1.0.1",
   "description": "Unofficial Capacitor and Cordova plugin for the Omnissa Workspace ONE SDK on Android and iOS. Builds without credentials.",
   "main": "dist/plugin.cjs.js",
   "module": "dist/esm/index.js",
@@ -32,7 +32,7 @@
     "cordova/",
     "ios/",
     "Package.swift",
-    "Ws1SdkHybrid.podspec",
+    "LucidaquarianWs1SdkHybrid.podspec",
     "plugin.xml",
     "CHANGELOG.md"
   ],
@@ -95,7 +95,7 @@
     }
   },
   "cordova": {
-    "id": "ws1-sdk-hybrid",
+    "id": "@lucidaquarian/ws1-sdk-hybrid",
     "platforms": [
       "android",
       "ios"

@@ -8,4 +8,4 @@ import type { WS1SdkPlugin } from '../definitions';
 // Provided by the cordova.define() wrapper around every <js-module>.
 declare const require: (id: string) => unknown;
 
-export default createAirwatchCompat(require('ws1-sdk-hybrid.WS1Sdk') as WS1SdkPlugin);
+export default createAirwatchCompat(require('@lucidaquarian/ws1-sdk-hybrid.WS1Sdk') as WS1SdkPlugin);

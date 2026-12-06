@@ -1,4 +1,4 @@
-# Contributing to ws1-sdk-hybrid
+# Contributing to @lucidaquarian/ws1-sdk-hybrid
 
 ## Development
 

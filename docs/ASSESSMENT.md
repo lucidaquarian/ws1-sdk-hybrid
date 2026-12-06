@@ -15,6 +15,7 @@ Status: reviewed, decisions recorded below · Based on `ws1-sdk-cordova-plugin@2
 | Implementation | Clean-room on public SDK APIs. Nothing copied from the "Omnissa Restricted" upstream sources or bridges. | |
 | Relationship to `ws1-sdk-cordova-plugin` (2026-12-05) | **Separate package built directly on the Workspace ONE SDK**, not layered on top of the upstream plugin. | Layering on top would bring back its hard-coded GitHub Packages repository and could not support Capacitor (its Android activity is Cordova-only). Its source cannot be patched ("Omnissa Restricted"). Apps migrate by switching packages. |
 | Package name (2026-12-05) | **`ws1-sdk-hybrid`** (npm and Cordova plugin id). Repository name unchanged. | Avoids implying it wraps the upstream plugin. Described as unofficial; no "omnissa"/"workspace-one" in the name. |
+| Scoped name (2026-12-06) | **`@lucidaquarian/ws1-sdk-hybrid`** (npm and Cordova plugin id), from 1.0.1. `ws1-sdk-hybrid` 1.0.0 is deprecated. Capacitor iOS package `LucidaquarianWs1SdkHybrid`. | Publishes under the owner's npm scope, like their other packages. |
 | Capacitor Android app setup (2026-12-05) | **Option (a):** provide `Ws1Application` / `Ws1BridgeActivity` base classes, with the two one-line app changes documented. No automatic file edits. | |
 | Migration (2026-12-05) | **Compatibility layer:** an optional `window.plugins.airwatch` shim with the upstream callback API. | |
 

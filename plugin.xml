@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <plugin xmlns="http://apache.org/cordova/ns/plugins/1.0"
         xmlns:android="http://schemas.android.com/apk/res/android"
-        id="ws1-sdk-hybrid"
-        version="1.0.0">
+        id="@lucidaquarian/ws1-sdk-hybrid"
+        version="1.0.1">
     <name>ws1-sdk-hybrid</name>
     <description>Unofficial Cordova and Capacitor wrapper for the Omnissa Workspace ONE SDK.</description>
     <license>MIT</license>
@@ -130,8 +130,8 @@
                 <source url="https://cdn.cocoapods.org/"/>
             </config>
             <pods use-frameworks="true">
-                <pod name="Ws1SdkHybridCrypto" options=":podspec => '../../plugins/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridCrypto.podspec'"/>
-                <pod name="Ws1SdkHybridAWSDK" options=":podspec => '../../plugins/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridAWSDK.podspec'"/>
+                <pod name="Ws1SdkHybridCrypto" options=":podspec => '../../plugins/@lucidaquarian/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridCrypto.podspec'"/>
+                <pod name="Ws1SdkHybridAWSDK" options=":podspec => '../../plugins/@lucidaquarian/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridAWSDK.podspec'"/>
             </pods>
         </podspec>
     </platform>

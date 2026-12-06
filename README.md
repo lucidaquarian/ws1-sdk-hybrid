@@ -1,20 +1,22 @@
-# ws1-sdk-hybrid
+# @lucidaquarian/ws1-sdk-hybrid
 
-[![npm](https://img.shields.io/npm/v/ws1-sdk-hybrid.svg)](https://www.npmjs.com/package/ws1-sdk-hybrid)
+[![npm](https://img.shields.io/npm/v/@lucidaquarian/ws1-sdk-hybrid.svg)](https://www.npmjs.com/package/@lucidaquarian/ws1-sdk-hybrid)
 [![CI](https://github.com/lucidaquarian/ws1-sdk-hybrid/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/lucidaquarian/ws1-sdk-hybrid/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/lucidaquarian/ws1-sdk-hybrid/blob/master/LICENSE)
 
 The **Omnissa Workspace ONE SDK** for **Capacitor** and **Cordova** apps on **Android** and **iOS**: one Promise-based, typed JavaScript API, automatic native setup, and no credentials needed to build.
 
+> Formerly published as `ws1-sdk-hybrid`, now deprecated. To move an app, see the [changelog](https://github.com/lucidaquarian/ws1-sdk-hybrid/blob/master/CHANGELOG.md#101---2026-12-06).
+
 ```bash
-npm install ws1-sdk-hybrid
+npm install @lucidaquarian/ws1-sdk-hybrid
 npx cap sync                       # Capacitor
 # or, in a Cordova app:
-cordova plugin add ws1-sdk-hybrid
+cordova plugin add @lucidaquarian/ws1-sdk-hybrid
 ```
 
 ```ts
-import { WS1Sdk } from 'ws1-sdk-hybrid';
+import { WS1Sdk } from '@lucidaquarian/ws1-sdk-hybrid';
 
 // Resolves once the SDK's enrollment check, login and passcode screens are done.
 await WS1Sdk.initialize();
@@ -68,7 +70,7 @@ CI builds fresh apps against the real SDK on every change. Behaviour on managed 
 ## Capacitor setup
 
 ```bash
-npm install ws1-sdk-hybrid
+npm install @lucidaquarian/ws1-sdk-hybrid
 ```
 
 ```bash
@@ -82,7 +84,7 @@ That is the whole setup. The plugin has a Capacitor hook (`capacitor:update:befo
 | Android | `android/variables.gradle` | `minSdkVersion` raised to 26 (Capacitor 7 defaults to 23). |
 | Android | `android/app/src/main/AndroidManifest.xml` | `android:name="io.github.lucidaquarian.ws1sdk.Ws1Application"` and `android:allowBackup="false"` on `<application>`. The SDK runs its enrollment check, login, passcode and inactivity lock through the application class, and requires backups to be off. |
 | Android | `MainActivity.java` / `.kt` | Extends `io.github.lucidaquarian.ws1sdk.Ws1BridgeActivity` instead of `BridgeActivity`. |
-| Android | `android/app/build.gradle` | `apply from: '../../node_modules/ws1-sdk-hybrid/android/ws1-app.gradle'`: excludes duplicate `META-INF` files and native libraries that the SDK's dependencies bring. |
+| Android | `android/app/build.gradle` | `apply from: '../../node_modules/@lucidaquarian/ws1-sdk-hybrid/android/ws1-app.gradle'`: excludes duplicate `META-INF` files and native libraries that the SDK's dependencies bring. |
 | iOS | `ios/App/App.xcodeproj/project.pbxproj` | iOS deployment target raised to 17.0. |
 | iOS | `ios/App/Podfile` (CocoaPods only) | `platform :ios, '17.0'`, and the SDK pods after `capacitor_pods` (the SDK is not on the CocoaPods trunk, so the pods point at specs in this package). |
 | iOS | `ios/App/App/Info.plist` | The callback URL scheme `$(PRODUCT_BUNDLE_IDENTIFIER).awsdkcallback`, the queried schemes `airwatch`, `AWSSOBroker2`, `awws1enroll` and `wsonesdk`, `AWAppIdentifierPrefix`, and `NSFaceIDUsageDescription`. Existing entries are kept. |
@@ -113,7 +115,7 @@ The hook prints a `warn:` line and leaves the file alone when:
 - the app already has its own `Application` class: make it extend `io.github.lucidaquarian.ws1sdk.Ws1Application`;
 - `MainActivity` does not extend `BridgeActivity`: make it extend `io.github.lucidaquarian.ws1sdk.Ws1BridgeActivity` (which extends `BridgeActivity`);
 - the app module uses `build.gradle.kts`: add the `apply(from = …)` line it prints;
-- the Podfile has no `capacitor_pods` line: add the two pods from `node_modules/ws1-sdk-hybrid/ios/pods`.
+- the Podfile has no `capacitor_pods` line: add the two pods from `node_modules/@lucidaquarian/ws1-sdk-hybrid/ios/pods`.
 
 With `autoConfigure: false`, make every change in the table yourself. The Info.plist entries look like this:
 
@@ -147,15 +149,15 @@ The plugin uses the first registered scheme that ends in `.awsdkcallback`. To us
 ```ruby
 target 'App' do
   capacitor_pods
-  pod 'Ws1SdkHybridCrypto', :podspec => '../../node_modules/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridCrypto.podspec'
-  pod 'Ws1SdkHybridAWSDK', :podspec => '../../node_modules/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridAWSDK.podspec'
+  pod 'Ws1SdkHybridCrypto', :podspec => '../../node_modules/@lucidaquarian/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridCrypto.podspec'
+  pod 'Ws1SdkHybridAWSDK', :podspec => '../../node_modules/@lucidaquarian/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridAWSDK.podspec'
 end
 ```
 
 ## Cordova setup
 
 ```bash
-cordova plugin add ws1-sdk-hybrid
+cordova plugin add @lucidaquarian/ws1-sdk-hybrid
 ```
 
 That is the whole setup; nothing in `config.xml` or the native projects needs editing by hand.
@@ -179,7 +181,7 @@ If your `MainActivity` extends something other than `CordovaActivity`, the hook 
 To change the Face ID text:
 
 ```bash
-cordova plugin add ws1-sdk-hybrid --variable FACE_ID_USAGE_DESCRIPTION="..."
+cordova plugin add @lucidaquarian/ws1-sdk-hybrid --variable FACE_ID_USAGE_DESCRIPTION="..."
 ```
 
 The API is on `window.WS1Sdk` after `deviceready` (see [In a Cordova app](#in-a-cordova-app)).
@@ -196,7 +198,7 @@ Import it from the package, in any framework (Angular, React, Vue, plain TypeScr
 
 ```ts
 import { Capacitor } from '@capacitor/core';
-import { WS1Sdk, WS1Error, WS1ErrorCode, parseCustomSettings } from 'ws1-sdk-hybrid';
+import { WS1Sdk, WS1Error, WS1ErrorCode, parseCustomSettings } from '@lucidaquarian/ws1-sdk-hybrid';
 ```
 
 - Start it once at app startup, for example in `main.ts`, an Angular `APP_INITIALIZER` or a root component's effect, before the app shows managed data (see the example below).
@@ -217,7 +219,7 @@ document.addEventListener('deviceready', async () => {
 With a bundler (webpack, Vite) and TypeScript types, import the Cordova entry instead. Call it only after `deviceready`:
 
 ```ts
-import { WS1Sdk, WS1Error, WS1ErrorCode, parseCustomSettings } from 'ws1-sdk-hybrid/cordova';
+import { WS1Sdk, WS1Error, WS1ErrorCode, parseCustomSettings } from '@lucidaquarian/ws1-sdk-hybrid/cordova';
 ```
 
 ### Example
@@ -328,7 +330,7 @@ Apps written against `window.plugins.airwatch`, the callback API of `ws1-sdk-cor
 - **Capacitor:** call `installAirwatchCompat()` once at startup.
 
 ```ts
-import { installAirwatchCompat } from 'ws1-sdk-hybrid';
+import { installAirwatchCompat } from '@lucidaquarian/ws1-sdk-hybrid';
 installAirwatchCompat(); // sets window.plugins.airwatch
 
 window.plugins.airwatch.setSDKEventListener((event, data) => { /* initSuccess, lock, wipe, … */ });

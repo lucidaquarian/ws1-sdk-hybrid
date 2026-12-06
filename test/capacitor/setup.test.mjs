@@ -10,6 +10,7 @@ import {
   CALLBACK_SCHEME,
   configure,
   patchInfoPlist,
+  patchAppGradle,
   patchMainActivity,
   patchManifest,
   patchPbxproj,
@@ -28,7 +29,7 @@ function makeApp() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ws1-cap-'));
   temps.push(root);
   fs.cpSync(fixtures, root, { recursive: true });
-  const plugin = path.join(root, 'node_modules', 'ws1-sdk-hybrid');
+  const plugin = path.join(root, 'node_modules', '@lucidaquarian', 'ws1-sdk-hybrid');
   fs.mkdirSync(plugin, { recursive: true });
   fs.writeFileSync(path.join(plugin, 'package.json'), '{}');
   return { root, plugin };
@@ -92,6 +93,13 @@ describe('Android edits', () => {
     expect(warnings[0]).toContain('com.example.App');
   });
 
+  it('moves the script path from the former package name', () => {
+    const old = "apply from: '../../node_modules/ws1-sdk-hybrid/android/ws1-app.gradle'\n";
+    expect(patchAppGradle(old, 'x')).toBe(
+      "apply from: '../../node_modules/@lucidaquarian/ws1-sdk-hybrid/android/ws1-app.gradle'\n",
+    );
+  });
+
   it('patches Java and Kotlin activities', () => {
     expect(patchMainActivity('public class MainActivity extends BridgeActivity {}', false)).toBe(
       `public class MainActivity extends ${ACTIVITY} {}`,
@@ -114,13 +122,21 @@ describe('iOS edits', () => {
 
   it('adds the SDK pods after capacitor_pods, once', () => {
     const podfile = fs.readFileSync(path.join(fixtures, 'ios/App/Podfile'), 'utf8');
-    const { source } = patchPodfile(podfile, '../../node_modules/ws1-sdk-hybrid/ios/pods');
+    const { source } = patchPodfile(podfile, '../../node_modules/@lucidaquarian/ws1-sdk-hybrid/ios/pods');
     expect(source).toContain("platform :ios, '17.0'");
     expect(source).toContain(
-      "  capacitor_pods\n  pod 'Ws1SdkHybridCrypto', :podspec => '../../node_modules/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridCrypto.podspec'\n" +
-        "  pod 'Ws1SdkHybridAWSDK', :podspec => '../../node_modules/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridAWSDK.podspec'\n",
+      "  capacitor_pods\n  pod 'Ws1SdkHybridCrypto', :podspec => '../../node_modules/@lucidaquarian/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridCrypto.podspec'\n" +
+        "  pod 'Ws1SdkHybridAWSDK', :podspec => '../../node_modules/@lucidaquarian/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridAWSDK.podspec'\n",
     );
     expect(patchPodfile(source, 'x').source).toBe(source);
+  });
+
+  it('moves the pod paths from the former package name', () => {
+    const old =
+      "  pod 'Ws1SdkHybridAWSDK', :podspec => '../../node_modules/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridAWSDK.podspec'\n";
+    expect(patchPodfile(old, 'x').source).toBe(
+      "  pod 'Ws1SdkHybridAWSDK', :podspec => '../../node_modules/@lucidaquarian/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridAWSDK.podspec'\n",
+    );
   });
 
   it('adds the Info.plist keys and keeps existing entries', () => {
@@ -166,11 +182,11 @@ describe('configure', () => {
       `extends ${ACTIVITY}`,
     );
     expect(read(root, 'android/app/build.gradle')).toContain(
-      "apply from: '../../node_modules/ws1-sdk-hybrid/android/ws1-app.gradle'",
+      "apply from: '../../node_modules/@lucidaquarian/ws1-sdk-hybrid/android/ws1-app.gradle'",
     );
     expect(read(root, 'ios/App/App.xcodeproj/project.pbxproj')).not.toContain('14.0');
     expect(read(root, 'ios/App/Podfile')).toContain(
-      "'../../node_modules/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridAWSDK.podspec'",
+      "'../../node_modules/@lucidaquarian/ws1-sdk-hybrid/ios/pods/Ws1SdkHybridAWSDK.podspec'",
     );
     expect(read(root, 'ios/App/App/Info.plist')).toContain(`<string>${CALLBACK_SCHEME}</string>`);
 

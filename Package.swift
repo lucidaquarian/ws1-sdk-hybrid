@@ -5,10 +5,10 @@ import PackageDescription
 // Capacitor 8). The Capacitor CLI adds it to the app's CapApp-SPM package; the app's iOS
 // deployment target must be 17.0 or later, which the Workspace ONE SDK requires.
 let package = Package(
-    name: "Ws1SdkHybrid",
+    name: "LucidaquarianWs1SdkHybrid",
     platforms: [.iOS(.v17)],
     products: [
-        .library(name: "Ws1SdkHybrid", targets: ["Ws1SdkHybrid"])
+        .library(name: "LucidaquarianWs1SdkHybrid", targets: ["Ws1SdkHybrid"])
     ],
     dependencies: [
         .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", "7.0.0"..<"10.0.0"),
@@ -16,7 +16,7 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "Ws1SdkHybrid",
+            name: "LucidaquarianWs1SdkHybrid",
             dependencies: [
                 .product(name: "Capacitor", package: "capacitor-swift-pm"),
                 .product(name: "AWSDK", package: "iOS-WorkspaceONE-SDK"),

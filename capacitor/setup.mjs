@@ -17,7 +17,8 @@ export const IOS_TARGET = '17.0';
 export const QUERY_SCHEMES = ['airwatch', 'AWSSOBroker2', 'awws1enroll', 'wsonesdk'];
 export const CALLBACK_SCHEME = '$(PRODUCT_BUNDLE_IDENTIFIER).awsdkcallback';
 export const FACE_ID_TEXT = 'Face ID is used to unlock the app.';
-const PACKAGE = 'ws1-sdk-hybrid';
+const PACKAGE = '@lucidaquarian/ws1-sdk-hybrid';
+const LOG = '[ws1-sdk-hybrid]';
 
 const versionBelow = (value, min) => {
   const a = String(value).split('.').map(Number);
@@ -30,6 +31,9 @@ const versionBelow = (value, min) => {
 };
 
 const posix = (p) => p.split(path.sep).join('/');
+
+/** Points paths into the package's former, unscoped name (ws1-sdk-hybrid 1.0.0) at this one. */
+const movePackagePaths = (source) => source.replace(/\bnode_modules\/ws1-sdk-hybrid\//g, `node_modules/${PACKAGE}/`);
 
 // --- Android -------------------------------------------------------------------------------
 
@@ -75,7 +79,7 @@ export function patchMainActivity(source, kotlin) {
 
 /** Applies ws1-app.gradle at the end of the app module's build.gradle. */
 export function patchAppGradle(source, scriptPath) {
-  if (source.includes('ws1-app.gradle')) return source;
+  if (source.includes('ws1-app.gradle')) return movePackagePaths(source);
   const sep = source.endsWith('\n') ? '' : '\n';
   return `${source}${sep}\n// ws1-sdk-hybrid: packaging settings for the Workspace ONE SDK\napply from: '${scriptPath}'\n`;
 }
@@ -95,7 +99,7 @@ export function patchPbxproj(source) {
  */
 export function patchPodfile(source, podspecDir) {
   const warnings = [];
-  let out = source.replace(/^(\s*platform\s+:ios\s*,\s*)(['"])([\d.]+)\2/m, (m, head, q, value) =>
+  let out = movePackagePaths(source).replace(/^(\s*platform\s+:ios\s*,\s*)(['"])([\d.]+)\2/m, (m, head, q, value) =>
     versionBelow(value, IOS_TARGET) ? `${head}${q}${IOS_TARGET}${q}` : m,
   );
   if (!out.includes('Ws1SdkHybridAWSDK')) {
@@ -246,24 +250,24 @@ export function configure({ rootDir, pluginDir, platform, config = {} }) {
 function main() {
   const rootDir = process.env.CAPACITOR_ROOT_DIR;
   if (!rootDir) {
-    console.log(`[${PACKAGE}] not run by the Capacitor CLI; nothing to do`);
+    console.log(`${LOG} not run by the Capacitor CLI; nothing to do`);
     return;
   }
   let config = {};
   try {
     config = JSON.parse(process.env.CAPACITOR_CONFIG || '{}');
   } catch {
-    console.warn(`[${PACKAGE}] could not read CAPACITOR_CONFIG; using defaults`);
+    console.warn(`${LOG} could not read CAPACITOR_CONFIG; using defaults`);
   }
-  // Paths written into the app are relative to node_modules/ws1-sdk-hybrid when it is there,
-  // so that they stay valid on other machines even if the package is linked.
-  const installed = path.join(rootDir, 'node_modules', PACKAGE);
+  // Paths written into the app are relative to node_modules/@lucidaquarian/ws1-sdk-hybrid
+  // when it is there, so that they stay valid on other machines even if the package is linked.
+  const installed = path.join(rootDir, 'node_modules', ...PACKAGE.split('/'));
   const pluginDir = fs.existsSync(path.join(installed, 'package.json'))
     ? installed
     : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const platform = process.env.CAPACITOR_PLATFORM_NAME;
   for (const line of configure({ rootDir, pluginDir, platform, config })) {
-    (line.startsWith('warn') ? console.warn : console.log)(`[${PACKAGE}] ${line}`);
+    (line.startsWith('warn') ? console.warn : console.log)(`${LOG} ${line}`);
   }
 }
 
@@ -272,6 +276,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     main();
   } catch (e) {
     // Never fail the Capacitor command: the README lists the same edits.
-    console.warn(`[${PACKAGE}] automatic setup failed: ${e.message}`);
+    console.warn(`${LOG} automatic setup failed: ${e.message}`);
   }
 }

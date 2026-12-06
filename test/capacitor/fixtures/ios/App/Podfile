@@ -11,7 +11,7 @@ install! 'cocoapods', :disable_input_output_paths => true
 def capacitor_pods
   pod 'Capacitor', :path => '../../node_modules/@capacitor/ios'
   pod 'CapacitorCordova', :path => '../../node_modules/@capacitor/ios'
-  pod 'Ws1SdkHybrid', :path => '../../node_modules/ws1-sdk-hybrid'
+  pod 'LucidaquarianWs1SdkHybrid', :path => '../../node_modules/@lucidaquarian/ws1-sdk-hybrid'
 end
 
 target 'App' do

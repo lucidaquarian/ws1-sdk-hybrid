@@ -151,7 +151,7 @@ jobs:
         run: |
           mkdir app && cd app
           npm init -y >/dev/null
-          npm install @capacitor/core@${{ matrix.capacitor }} @capacitor/cli@${{ matrix.capacitor }} @capacitor/android@${{ matrix.capacitor }} ../plugin/ws1-sdk-hybrid-*.tgz
+          npm install @capacitor/core@${{ matrix.capacitor }} @capacitor/cli@${{ matrix.capacitor }} @capacitor/android@${{ matrix.capacitor }} ../plugin/lucidaquarian-ws1-sdk-hybrid-*.tgz
           mkdir www && echo '<!doctype html><title>WS1</title>' > www/index.html
           npx cap init WS1App com.example.ws1app --web-dir www
           npx cap add android
@@ -163,7 +163,7 @@ jobs:
           grep 'android:name="io.github.lucidaquarian.ws1sdk.Ws1Application"' app/src/main/AndroidManifest.xml
           grep 'android:allowBackup="false"' app/src/main/AndroidManifest.xml
           grep 'extends io.github.lucidaquarian.ws1sdk.Ws1BridgeActivity' app/src/main/java/com/example/ws1app/MainActivity.java
-          grep "apply from: '../../node_modules/ws1-sdk-hybrid/android/ws1-app.gradle'" app/build.gradle
+          grep "apply from: '../../node_modules/@lucidaquarian/ws1-sdk-hybrid/android/ws1-app.gradle'" app/build.gradle
           # A second sync changes nothing.
           before=$(cat variables.gradle app/build.gradle app/src/main/AndroidManifest.xml app/src/main/java/com/example/ws1app/MainActivity.java | shasum)
           (cd .. && npx cap sync android)
@@ -172,7 +172,7 @@ jobs:
       - name: Build the app
         if: env.HAS_WS1_TOKEN == 'true'
         working-directory: app/android
-        run: ./gradlew assembleDebug :ws1-sdk-hybrid:ws1Info --no-daemon
+        run: ./gradlew assembleDebug :lucidaquarian-ws1-sdk-hybrid:ws1Info --no-daemon
 
   android-cordova:
     name: cordova-android ${{ matrix.cordova-android }}
@@ -220,6 +220,7 @@ jobs:
           # No android-minSdkVersion preference: the plugin raises minSdk to 26 itself.
           cordova platform add android@${{ matrix.cordova-android }} --no-telemetry
           cordova plugin add ../plugin --no-telemetry
+          test -f plugins/@lucidaquarian/ws1-sdk-hybrid/plugin.xml
       - name: Check the app setup after prepare
         if: env.HAS_WS1_TOKEN == 'true'
         working-directory: app
@@ -271,7 +272,7 @@ jobs:
         run: |
           mkdir app && cd app
           npm init -y >/dev/null
-          npm install @capacitor/core@${{ matrix.capacitor }} @capacitor/cli@${{ matrix.capacitor }} @capacitor/ios@${{ matrix.capacitor }} ../plugin/ws1-sdk-hybrid-*.tgz
+          npm install @capacitor/core@${{ matrix.capacitor }} @capacitor/cli@${{ matrix.capacitor }} @capacitor/ios@${{ matrix.capacitor }} ../plugin/lucidaquarian-ws1-sdk-hybrid-*.tgz
           mkdir www && echo '<!doctype html><title>WS1</title>' > www/index.html
           npx cap init WS1App com.example.ws1app --web-dir www
           npx cap add ios --packagemanager ${{ matrix.pm }}
@@ -289,6 +290,9 @@ jobs:
           if [ "${{ matrix.pm }}" = CocoaPods ]; then
             grep "platform :ios, '17.0'" Podfile
             grep "pod 'Ws1SdkHybridAWSDK'" Podfile
+            grep "pod 'LucidaquarianWs1SdkHybrid'" Podfile
+          else
+            grep '"LucidaquarianWs1SdkHybrid"' CapApp-SPM/Package.swift
           fi
           # A second sync changes nothing.
           before=$(cat App.xcodeproj/project.pbxproj App/Info.plist | shasum)
@@ -338,6 +342,7 @@ jobs:
           # No preferences set: the plugin's hook sets deployment-target and SwiftVersion.
           cordova platform add ios@${{ matrix.cordova-ios }} --no-telemetry
           cordova plugin add ../plugin --no-telemetry
+          test -f plugins/@lucidaquarian/ws1-sdk-hybrid/plugin.xml
       - name: Check the app setup after prepare
         working-directory: app
         run: |

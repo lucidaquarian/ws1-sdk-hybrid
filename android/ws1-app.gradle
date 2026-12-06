@@ -2,7 +2,7 @@
  * ws1-sdk-hybrid: settings for a Capacitor app module. The plugin's Capacitor hook
  * (capacitor/setup.mjs) applies it at the end of android/app/build.gradle on cap sync:
  *
- *   apply from: '../../node_modules/ws1-sdk-hybrid/android/ws1-app.gradle'
+ *   apply from: '../../node_modules/@lucidaquarian/ws1-sdk-hybrid/android/ws1-app.gradle'
  *
  * Excludes the duplicate META-INF files of the netty jars that the Workspace ONE SDK's
  * tunnel library brings, and picks one copy of the native libraries (libc++_shared, OpenSSL)

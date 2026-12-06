@@ -81,7 +81,9 @@ describe('plugin.xml (iOS)', () => {
   });
 
   it('points the pods at specs shipped in the plugin', () => {
-    const specs = [...ios.matchAll(/:podspec => '\.\.\/\.\.\/plugins\/ws1-sdk-hybrid\/([^']+)'/g)].map((m) => m[1]);
+    const specs = [...ios.matchAll(/:podspec => '\.\.\/\.\.\/plugins\/@lucidaquarian\/ws1-sdk-hybrid\/([^']+)'/g)].map(
+      (m) => m[1],
+    );
     expect(specs).toHaveLength(2);
     for (const spec of specs) expect(statSync(join(root, spec)).isFile(), spec).toBe(true);
   });
@@ -118,16 +120,18 @@ describe('native adapters', () => {
 });
 
 describe('Swift package and podspec', () => {
-  it('name the package the way the Capacitor CLI expects (Ws1SdkHybrid)', () => {
-    expect(read('Package.swift')).toMatch(/name: "Ws1SdkHybrid"/);
-    expect(read('Package.swift')).toMatch(/\.library\(name: "Ws1SdkHybrid", targets: \["Ws1SdkHybrid"\]\)/);
-    expect(read('Ws1SdkHybrid.podspec')).toContain("s.name = 'Ws1SdkHybrid'");
+  it('name the package the way the Capacitor CLI expects (LucidaquarianWs1SdkHybrid)', () => {
+    expect(read('Package.swift')).toMatch(/^ {4}name: "LucidaquarianWs1SdkHybrid",/m);
+    expect(read('Package.swift')).toMatch(
+      /\.library\(name: "LucidaquarianWs1SdkHybrid", targets: \["Ws1SdkHybrid"\]\)/,
+    );
+    expect(read('LucidaquarianWs1SdkHybrid.podspec')).toContain("s.name = 'LucidaquarianWs1SdkHybrid'");
   });
 
   it('use the same SDK version everywhere', () => {
     // Pinned exactly, as the pods are: another SDK release can change the API.
     const spm = /iOS-WorkspaceONE-SDK\.git", exact: "([\d.]+)"/.exec(read('Package.swift'))[1];
-    expect(read('Ws1SdkHybrid.podspec')).toContain(`'Ws1SdkHybridAWSDK', '${spm}'`);
+    expect(read('LucidaquarianWs1SdkHybrid.podspec')).toContain(`'Ws1SdkHybridAWSDK', '${spm}'`);
     expect(read('ios/pods/Ws1SdkHybridAWSDK.podspec')).toContain(`s.version = '${spm}'`);
     expect(read('ios/pods/Ws1SdkHybridCrypto.podspec')).toContain(`s.version = '${spm}'`);
   });
@@ -137,9 +141,18 @@ describe('Swift package and podspec', () => {
     expect(read('plugin.xml')).toMatch(new RegExp(`<plugin[^>]*\\sversion="${version.replace(/\./g, '\\.')}"`));
   });
 
+  it('use the npm name as the Cordova plugin id', () => {
+    // cordova prepare restores plugins by looking their id up in the app's dependencies.
+    const pkg = JSON.parse(read('package.json'));
+    expect(pkg.name).toBe('@lucidaquarian/ws1-sdk-hybrid');
+    expect(pkg.cordova.id).toBe(pkg.name);
+    expect(read('plugin.xml')).toMatch(new RegExp(`<plugin[^>]*\\sid="${pkg.name}"`));
+    expect(read('src/cordova/compat-entry.ts')).toContain(`require('${pkg.name}.WS1Sdk')`);
+  });
+
   it('ship the iOS files in the npm package', () => {
     const files = JSON.parse(read('package.json')).files;
-    expect(files).toEqual(expect.arrayContaining(['ios/', 'Package.swift', 'Ws1SdkHybrid.podspec']));
+    expect(files).toEqual(expect.arrayContaining(['ios/', 'Package.swift', 'LucidaquarianWs1SdkHybrid.podspec']));
   });
 });
 
