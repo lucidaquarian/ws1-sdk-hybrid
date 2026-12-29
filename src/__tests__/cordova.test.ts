@@ -171,3 +171,17 @@ describe('CordovaWS1Sdk events', () => {
     await expect(p).rejects.toMatchObject({ code: WS1ErrorCode.SdkError, message: 'not enrolled' });
   });
 });
+
+describe('shared instance', () => {
+  it('gives every copy of the module the same WS1Sdk, and WS1Error works across copies', async () => {
+    const a = await import('../cordova/index');
+    vi.resetModules();
+    const b = await import('../cordova/index');
+    const errorsB = await import('../errors');
+    expect(errorsB.WS1Error).not.toBe(WS1Error);
+    expect(b.WS1Sdk).toBe(a.WS1Sdk);
+    expect(new errorsB.WS1Error(WS1ErrorCode.SdkError, 'x')).toBeInstanceOf(WS1Error);
+    expect(new WS1Error(WS1ErrorCode.SdkError, 'x')).toBeInstanceOf(errorsB.WS1Error);
+    expect({ code: 'SDK_ERROR', message: 'x' }).not.toBeInstanceOf(WS1Error);
+  });
+});

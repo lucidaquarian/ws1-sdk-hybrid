@@ -8,9 +8,11 @@
  *   numeric codes (1 = path not specified, 2 = file not found).
  * - The event listener receives every SDK event on both platforms (upstream
  *   Android only sent initSuccess / initFailure).
+ * - setSDKEventListener always reports the init result, also when the SDK was
+ *   already running, and never reports the same result twice in a row.
  */
 import { WS1ErrorCode } from '../definitions';
-import type { WS1EventName, WS1SdkPlugin } from '../definitions';
+import type { WS1EventName, WS1ListenerHandle, WS1SdkPlugin } from '../definitions';
 import { toWS1Error } from '../errors';
 
 type Success<T = unknown> = (value: T) => void;
@@ -58,7 +60,11 @@ function message(err: unknown): string {
 
 export function createAirwatchCompat(sdk: WS1SdkPlugin): AirwatchCompat {
   let listener: AirwatchEventListener | null = null;
-  let subscribed: Promise<unknown> | null = null;
+  let handles: WS1ListenerHandle[] = [];
+  let subscription: Promise<unknown> = Promise.resolve();
+  // The init outcome last passed to the listener: the same one is not passed twice in a row,
+  // whether it came as an event or from the result of initialize().
+  let initOutcome: 'initSuccess' | 'initFailure' | null = null;
 
   const run = <T, R>(promise: () => Promise<T>, map: (v: T) => R, success?: Success<R>, failure?: Failure) => {
     let p: Promise<T>;
@@ -73,22 +79,45 @@ export function createAirwatchCompat(sdk: WS1SdkPlugin): AirwatchCompat {
     );
   };
 
+  const deliver = (name: WS1EventName, data: Record<string, unknown>) => {
+    if (name === 'initSuccess' || name === 'initFailure') {
+      if (initOutcome === name) return;
+      initOutcome = name;
+    }
+    listener?.(name, data);
+  };
+
+  // Subscribes again on every call, replacing the previous subscription, so that a listener
+  // set after removeAllListeners() receives events again.
   const setListener = (fn: AirwatchEventListener) => {
     listener = fn;
-    if (!subscribed) {
-      subscribed = Promise.all(
-        ALL_EVENTS.map((name) =>
-          sdk.addListener(name, (data) => listener?.(name, (data ?? {}) as Record<string, unknown>)),
-        ),
-      ).catch((err) => console.error('[ws1-sdk-hybrid] airwatch compat: could not subscribe to events', err));
-    }
-    return subscribed;
+    subscription = subscription
+      .then(async () => {
+        const previous = handles;
+        handles = [];
+        await Promise.all(previous.map((h) => h.remove().catch(() => undefined)));
+        handles = await Promise.all(
+          ALL_EVENTS.map((name) =>
+            sdk.addListener(name, (data) => deliver(name, (data ?? {}) as Record<string, unknown>)),
+          ),
+        );
+      })
+      .catch((err) => console.error('[ws1-sdk-hybrid] airwatch compat: could not subscribe to events', err));
+    return subscription;
   };
 
   return {
     setSDKEventListener(fn) {
-      // Upstream: setting the listener starts the SDK; the result arrives as an event.
-      void setListener(fn).then(() => sdk.initialize().catch(() => undefined));
+      // Upstream: setting the listener starts the SDK and the result arrives as an event. The
+      // SDK does not repeat initSuccess when it is already running (for example after a page
+      // reload), so the result of initialize() is passed on when the event did not come.
+      initOutcome = null;
+      void setListener(fn).then(() =>
+        sdk.initialize().then(
+          () => deliver('initSuccess', {}),
+          (err) => deliver('initFailure', { reason: message(err) }),
+        ),
+      );
     },
     setLoadURLEventListener(fn, url) {
       void setListener(fn).then(() =>

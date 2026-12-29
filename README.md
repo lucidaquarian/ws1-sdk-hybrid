@@ -216,7 +216,7 @@ document.addEventListener('deviceready', async () => {
 });
 ```
 
-With a bundler (webpack, Vite) and TypeScript types, import the Cordova entry instead. Call it only after `deviceready`:
+With a bundler (webpack, Vite) and TypeScript types, import the Cordova entry instead. It is the same object as `window.WS1Sdk`. Call it only after `deviceready`:
 
 ```ts
 import { WS1Sdk, WS1Error, WS1ErrorCode, parseCustomSettings } from '@lucidaquarian/ws1-sdk-hybrid/cordova';
@@ -294,6 +294,8 @@ A method that exists only on the other platform rejects with `UNSUPPORTED_PLATFO
 | `resumeNetworkActivity` | `{}` | **iOS only.** |
 | `loadSuccess` / `loadFailure` | `{ response }` / `{ error }` | **iOS only.** Result of `loadURL`; HTTP status 400 and above count as failures. |
 
+An event emitted while it has no listener is kept and delivered to its first listener, at most 20 per event. A kept event is dropped when its opposite follows (`lock` and `unlock`, `stopNetworkActivity` and `resumeNetworkActivity`, `initSuccess` and `initFailure`), so a listener added late does not see a stale `lock`.
+
 ### Error codes
 
 | Code | Meaning |
@@ -352,7 +354,7 @@ window.plugins.airwatch.setSDKEventListener(function (event, eventData) {
 });
 ```
 
-- `setSDKEventListener` subscribes to every event and starts the SDK. The callback gets `(eventName, eventData)` as upstream; `eventData` is always an object (upstream Android passed none).
+- `setSDKEventListener` subscribes to every event and starts the SDK. The callback gets `(eventName, eventData)` as upstream; `eventData` is always an object (upstream Android passed none). It always reports `initSuccess` or `initFailure`, also when the SDK was already running (for example after a page reload), and not the same one twice in a row. Calling it again replaces the listener, and subscribes again after `removeAllListeners()`.
 - `username` calls the success callback with the name, or with `null` when the SDK has none (upstream iOS called no callback at all then).
 - `openFile` failures report `1` (no path) or `2` (file not found), as in the original plugin.
 - Both APIs share one native event channel, so they can be used side by side while you migrate.

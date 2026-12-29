@@ -5,16 +5,32 @@
   "main": "dist/plugin.cjs.js",
   "module": "dist/esm/index.js",
   "types": "dist/esm/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "cordova": [
+        "dist/esm/cordova/index.d.ts"
+      ]
+    }
+  },
   "unpkg": "dist/plugin.js",
   "exports": {
     ".": {
       "types": "./dist/esm/index.d.ts",
+      "node": {
+        "import": "./dist/plugin.mjs",
+        "require": "./dist/plugin.cjs.js"
+      },
       "import": "./dist/esm/index.js",
       "require": "./dist/plugin.cjs.js"
     },
     "./cordova": {
       "types": "./dist/esm/cordova/index.d.ts",
-      "import": "./dist/esm/cordova/index.js"
+      "node": {
+        "import": "./dist/cordova/index.mjs",
+        "require": "./dist/cordova/index.cjs"
+      },
+      "import": "./dist/esm/cordova/index.js",
+      "require": "./dist/cordova/index.cjs"
     },
     "./package.json": "./package.json"
   },

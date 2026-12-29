@@ -1,35 +1,19 @@
 package io.github.lucidaquarian.ws1sdk.core;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Deque;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
  * Delivers SDK events to the active sink. Events emitted while no sink is
- * attached (for example, initSuccess before JavaScript subscribed) are kept,
- * at most {@link #MAX_PENDING_PER_EVENT} per event name, and flushed in order
- * when a sink attaches. Pure Java, so it is unit-testable off-device.
+ * attached (for example, initSuccess before JavaScript subscribed) are kept, as
+ * {@link WS1PendingEvents} keeps them, and flushed in order when a sink
+ * attaches. Pure Java, so it is unit-testable off-device.
  */
 public final class WS1EventHub {
-    public static final int MAX_PENDING_PER_EVENT = 20;
+    public static final int MAX_PENDING_PER_EVENT = WS1PendingEvents.MAX_PER_EVENT;
 
-    private static final class Pending {
-        final String name;
-        final Map<String, Object> data;
-
-        Pending(String name, Map<String, Object> data) {
-            this.name = name;
-            this.data = data;
-        }
-    }
-
-    private final Deque<Pending> pending = new ArrayDeque<>();
-    private final Map<String, Integer> pendingCounts = new HashMap<>();
+    private final WS1PendingEvents pending = new WS1PendingEvents();
     private WS1EventSink sink;
 
     /**
@@ -40,10 +24,7 @@ public final class WS1EventHub {
     public synchronized void attach(WS1EventSink newSink) {
         sink = newSink;
         if (newSink == null) return;
-        List<Pending> flush = new ArrayList<>(pending);
-        pending.clear();
-        pendingCounts.clear();
-        for (Pending p : flush) newSink.onEvent(p.name, p.data);
+        for (WS1PendingEvents.Event e : pending.takeAll()) newSink.onEvent(e.name, e.data);
     }
 
     /** Detaches the sink if it is still the active one. */
@@ -62,19 +43,7 @@ public final class WS1EventHub {
         synchronized (this) {
             WS1EventSink target = sink;
             if (target == null) {
-                int count = pendingCounts.containsKey(eventName) ? pendingCounts.get(eventName) : 0;
-                if (count >= MAX_PENDING_PER_EVENT) {
-                    // Drop the oldest pending event with this name.
-                    for (java.util.Iterator<Pending> it = pending.iterator(); it.hasNext(); ) {
-                        if (it.next().name.equals(eventName)) {
-                            it.remove();
-                            count--;
-                            break;
-                        }
-                    }
-                }
-                pending.addLast(new Pending(eventName, copy));
-                pendingCounts.put(eventName, count + 1);
+                pending.add(eventName, copy);
                 return;
             }
             target.onEvent(eventName, copy);

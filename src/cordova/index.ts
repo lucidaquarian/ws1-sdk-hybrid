@@ -229,8 +229,18 @@ function requireString(value: unknown, name: string, allowEmpty = false): void {
   }
 }
 
-/** Shared Cordova instance (also exposed as `window.WS1Sdk` by plugin.xml). */
-export const WS1Sdk: WS1SdkPlugin = new CordovaWS1Sdk();
+/** Key of the instance shared by every copy of this module in the page. */
+const SHARED = Symbol.for('@lucidaquarian/ws1-sdk-hybrid/cordova');
+
+/**
+ * The Cordova instance, also exposed as `window.WS1Sdk` by plugin.xml. An app that bundles
+ * `@lucidaquarian/ws1-sdk-hybrid/cordova` gets the same instance as the plugin's own module:
+ * the native side has a single event channel, which a second instance would take over.
+ */
+export const WS1Sdk: WS1SdkPlugin = (() => {
+  const g = globalThis as unknown as Record<symbol, WS1SdkPlugin | undefined>;
+  return (g[SHARED] ??= new CordovaWS1Sdk());
+})();
 
 export * from '../definitions';
 export { WS1Error } from '../errors';

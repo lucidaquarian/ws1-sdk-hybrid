@@ -125,15 +125,14 @@ public final class WS1Core {
         for (Callback<Void> cb : waiting) cb.onSuccess(null);
     }
 
-    /** Called by the lifecycle bridge when the SDK flow failed (not enrolled, blocked, ...). */
-    public void notifyInitFailure(String reason) {
-        List<Callback<Void>> waiting;
+    /**
+     * The user signed out or the SDK wiped the app's data: the SDK runs its login flow again,
+     * so initialize() waits for it and encrypt/decrypt are refused until notifyReady().
+     */
+    private void markSignedOut() {
         synchronized (lock) {
-            waiting = drainPendingLocked();
+            ready = false;
         }
-        events.emit("initFailure", reasonPayload(reason));
-        WS1Exception e = new WS1Exception(WS1ErrorCode.SDK_ERROR, reason == null ? "SDK initialization failed" : reason);
-        for (Callback<Void> cb : waiting) cb.onError(e);
     }
 
     public boolean isReady() {
@@ -219,6 +218,7 @@ public final class WS1Core {
     }
 
     public void emitWipe() {
+        markSignedOut();
         events.emit("wipe", Collections.emptyMap());
     }
 
@@ -341,6 +341,7 @@ public final class WS1Core {
 
     public void logout() throws WS1Exception {
         requireSession("logout").logout();
+        markSignedOut();
     }
 
     public void changePasscode() throws WS1Exception {

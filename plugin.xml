@@ -36,6 +36,7 @@
 
         <!-- Makes the generated MainActivity extend Ws1CordovaActivity. -->
         <hook type="after_prepare" src="cordova/hooks/android-main-activity.js"/>
+        <hook type="before_plugin_uninstall" src="cordova/hooks/android-main-activity.js"/>
 
         <source-file src="android/src/main/java/io/github/lucidaquarian/ws1sdk/core/WS1Backend.java"
                      target-dir="src/io/github/lucidaquarian/ws1sdk/core"/>
@@ -50,6 +51,8 @@
         <source-file src="android/src/main/java/io/github/lucidaquarian/ws1sdk/core/WS1Exception.java"
                      target-dir="src/io/github/lucidaquarian/ws1sdk/core"/>
         <source-file src="android/src/main/java/io/github/lucidaquarian/ws1sdk/core/WS1Lists.java"
+                     target-dir="src/io/github/lucidaquarian/ws1sdk/core"/>
+        <source-file src="android/src/main/java/io/github/lucidaquarian/ws1sdk/core/WS1PendingEvents.java"
                      target-dir="src/io/github/lucidaquarian/ws1sdk/core"/>
         <source-file src="android/src/main/java/io/github/lucidaquarian/ws1sdk/core/WS1Session.java"
                      target-dir="src/io/github/lucidaquarian/ws1sdk/core"/>
@@ -120,6 +123,7 @@
         <source-file src="ios/Sources/Ws1SdkHybrid/Core/WS1Core.swift"/>
         <source-file src="ios/Sources/Ws1SdkHybrid/Core/WS1Error.swift"/>
         <source-file src="ios/Sources/Ws1SdkHybrid/Core/WS1EventHub.swift"/>
+        <source-file src="ios/Sources/Ws1SdkHybrid/Core/WS1PendingEvents.swift"/>
         <source-file src="ios/Sources/Ws1SdkHybrid/Core/WS1URLLoader.swift"/>
         <source-file src="cordova/ios/WS1SdkCordovaPlugin.swift"/>
 

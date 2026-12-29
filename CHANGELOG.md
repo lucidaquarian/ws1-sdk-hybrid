@@ -10,6 +10,20 @@ All notable changes to this package are listed here. The format follows [Keep a 
   - **Capacitor:** `npm uninstall ws1-sdk-hybrid`, `npm install @lucidaquarian/ws1-sdk-hybrid`, change the imports, then `npx cap sync`. The hook moves the `node_modules/ws1-sdk-hybrid/` paths it wrote in `android/app/build.gradle` and the Podfile to the new name.
   - **Cordova:** `cordova plugin remove ws1-sdk-hybrid`, then `cordova plugin add @lucidaquarian/ws1-sdk-hybrid`.
 - The Capacitor iOS package is named `LucidaquarianWs1SdkHybrid`, as the Capacitor CLI derives it from the npm name.
+- Events kept for a listener that does not exist yet: at most 20 per event on every platform, and a kept event is dropped when its opposite follows (`lock`/`unlock`, `stopNetworkActivity`/`resumeNetworkActivity`, `initSuccess`/`initFailure`). Capacitor previously kept every event and replayed a stale `lock`.
+- `@lucidaquarian/ws1-sdk-hybrid/cordova` returns the same instance as `window.WS1Sdk`, and `instanceof WS1Error` holds across both.
+- The package also works with Node's ESM loader, `require('@lucidaquarian/ws1-sdk-hybrid/cordova')` and TypeScript's `node10` module resolution.
+- Releases build in one job and publish from another that runs no project code, and only from a `v*` tag.
+
+### Fixed
+
+- Android (Capacitor): SDK calls no longer run on Capacitor's shared plugin thread, where a slow call to the Hub app held up every other plugin.
+- Android: after `logout()` or a wipe, `initialize()` waits for the next login, and `encrypt`/`decrypt` are refused until then.
+- iOS: `initialize()` called again after a failed start, while earlier calls were waiting, now starts a new check instead of waiting for the app to come back to the foreground.
+- iOS (cordova-ios 8 without scenes): a URL the app is opened with reaches the SDK once, not twice.
+- `window.plugins.airwatch.setSDKEventListener` reports `initSuccess` when the SDK was already running, and works again after `removeAllListeners()`.
+- Cordova: removing the plugin puts `MainActivity` back to `extends CordovaActivity`.
+- The vendored repository check compares file names case-sensitively and refuses files the vendor manifest does not list.
 
 ## [1.0.0] - 2026-12-05
 

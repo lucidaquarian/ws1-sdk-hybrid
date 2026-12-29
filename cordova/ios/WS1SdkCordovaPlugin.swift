@@ -15,9 +15,11 @@ class WS1SdkCordovaPlugin: CDVPlugin {
     private var sinkToken: UUID?
 
     override func pluginInitialize() {
-        // cordova-ios 8 posts this from its scene delegate, with the source application in
-        // userInfo. cordova-ios 7's app delegate posts it without userInfo, and its web view
-        // posts it for links with custom schemes; both are ignored here.
+        // cordova-ios 8 posts this from its scene delegate, with "sourceApplication" and
+        // "openInPlace" in userInfo. It is also posted by the app delegates (cordova-ios 7
+        // without userInfo, 8 with the UIApplication options, together with the notification
+        // below) and by the web view for links with custom schemes (empty userInfo): only the
+        // scene delegate's is handled here, so that each URL reaches the SDK once.
         NotificationCenter.default.addObserver(
             self, selector: #selector(openURL(_:)),
             name: Notification.Name("CDVPluginHandleOpenURLNotification"), object: nil)
@@ -37,7 +39,8 @@ class WS1SdkCordovaPlugin: CDVPlugin {
     }
 
     @objc private func openURL(_ notification: Notification) {
-        guard let url = notification.object as? URL, let info = notification.userInfo else { return }
+        guard let url = notification.object as? URL, let info = notification.userInfo,
+              info["openInPlace"] != nil else { return }
         let source = info["sourceApplication"] as? String
         WS1Core.onMain { self.core.handleOpenURL(url, sourceApplication: source) }
     }

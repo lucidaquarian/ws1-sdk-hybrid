@@ -135,7 +135,7 @@ switch (mode) {
 def ws1MissingTokenMessage(String why) {
     return """ws1-sdk-hybrid: cannot resolve the Workspace ONE Android SDK: ${why}.
 Pick one of:
-  1. Use a published ws1-sdk-hybrid package from npm: it bundles the SDK and needs no credentials.
+  1. Use the published @lucidaquarian/ws1-sdk-hybrid package from npm: it bundles the SDK and needs no credentials.
   2. Point at your company proxy: ws1.mavenRepoUrl=<url> (plus ws1.mavenRepoUser / ws1.mavenRepoPassword).
   3. Use GitHub Packages with a token that has the read:packages scope. Either
        - in ~/.gradle/gradle.properties: ws1.github.user=<github user>  ws1.github.token=<token>

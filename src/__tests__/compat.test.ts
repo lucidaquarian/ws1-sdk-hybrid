@@ -36,7 +36,12 @@ function fakeSdk(overrides: Partial<Record<keyof WS1SdkPlugin, unknown>> = {}) {
     removeAllListeners: vi.fn(),
     ...overrides,
   };
-  return { sdk: sdk as unknown as WS1SdkPlugin, raw: sdk, emit: (n: string, d?: unknown) => listeners.get(n)?.(d) };
+  return {
+    sdk: sdk as unknown as WS1SdkPlugin,
+    raw: sdk,
+    emit: (n: string, d?: unknown) => listeners.get(n)?.(d),
+    clear: () => listeners.clear(),
+  };
 }
 
 describe('airwatch compatibility layer', () => {
@@ -112,7 +117,7 @@ describe('airwatch compatibility layer', () => {
     expect(s.mock.calls).toEqual([[true], [undefined]]);
   });
 
-  it('setSDKEventListener subscribes to every event once, then starts the SDK', async () => {
+  it('setSDKEventListener subscribes to every event, then starts the SDK', async () => {
     const { sdk, raw, emit } = fakeSdk();
     const aw = createAirwatchCompat(sdk);
     const first = vi.fn();
@@ -123,17 +128,57 @@ describe('airwatch compatibility layer', () => {
     expect(raw.initialize).toHaveBeenCalledTimes(1);
     emit('initSuccess', {});
     emit('stopNetworkActivity', { status: 2 });
+    // initSuccess once: from the initialize() result, the event repeats it.
     expect(first.mock.calls).toEqual([
       ['initSuccess', {}],
       ['stopNetworkActivity', { status: 2 }],
     ]);
-    // Replacing the listener does not subscribe again.
+    // Replacing the listener replaces the subscription; the new listener gets the init result.
     aw.setSDKEventListener(second);
     await flush();
-    expect(raw.addListener).toHaveBeenCalledTimes(ALL_EVENTS.length);
     emit('lock');
-    expect(second).toHaveBeenCalledWith('lock', {});
+    expect(second.mock.calls).toEqual([
+      ['initSuccess', {}],
+      ['lock', {}],
+    ]);
     expect(first).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports initSuccess when the SDK was already running and sends no event', async () => {
+    const { sdk } = fakeSdk();
+    const fn = vi.fn();
+    createAirwatchCompat(sdk).setSDKEventListener(fn);
+    await flush();
+    expect(fn.mock.calls).toEqual([['initSuccess', {}]]);
+  });
+
+  it('reports a failed start as initFailure once, then a later initSuccess', async () => {
+    const { sdk, emit } = fakeSdk({ initialize: vi.fn().mockRejectedValue(new Error('not enrolled')) });
+    const fn = vi.fn();
+    createAirwatchCompat(sdk).setSDKEventListener(fn);
+    await flush();
+    emit('initFailure', { reason: 'not enrolled' });
+    emit('initSuccess', {});
+    expect(fn.mock.calls).toEqual([
+      ['initFailure', { reason: 'not enrolled' }],
+      ['initSuccess', {}],
+    ]);
+  });
+
+  it('subscribes again after removeAllListeners', async () => {
+    const { sdk, raw, emit, clear } = fakeSdk();
+    vi.mocked(raw.removeAllListeners as () => Promise<void>).mockImplementation(async () => clear());
+    const aw = createAirwatchCompat(sdk);
+    const fn = vi.fn();
+    aw.setSDKEventListener(fn);
+    await flush();
+    await sdk.removeAllListeners();
+    emit('lock');
+    expect(fn).not.toHaveBeenCalledWith('lock', {});
+    aw.setSDKEventListener(fn);
+    await flush();
+    emit('lock');
+    expect(fn).toHaveBeenCalledWith('lock', {});
   });
 
   it('supports the usual upstream pattern: username from the initSuccess event', async () => {
@@ -151,14 +196,6 @@ describe('airwatch compatibility layer', () => {
     emit('initSuccess', {});
     await flush();
     expect(names).toEqual(['alice']);
-  });
-
-  it('does not surface an initialize rejection (initFailure arrives as an event)', async () => {
-    const { sdk } = fakeSdk({ initialize: vi.fn().mockRejectedValue(new Error('not enrolled')) });
-    const aw = createAirwatchCompat(sdk);
-    aw.setSDKEventListener(() => {});
-    await flush();
-    await flush();
   });
 
   it('setLoadURLEventListener reports a loadURL failure as a loadFailure event', async () => {

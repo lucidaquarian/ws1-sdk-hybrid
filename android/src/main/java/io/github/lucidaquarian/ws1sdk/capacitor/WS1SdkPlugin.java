@@ -11,13 +11,28 @@ import io.github.lucidaquarian.ws1sdk.core.WS1Core;
 import io.github.lucidaquarian.ws1sdk.core.WS1ErrorCode;
 import io.github.lucidaquarian.ws1sdk.core.WS1EventSink;
 import io.github.lucidaquarian.ws1sdk.core.WS1Exception;
+import io.github.lucidaquarian.ws1sdk.core.WS1PendingEvents;
 
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Capacitor adapter. Method names match WS1SdkPlugin in src/definitions.ts. */
 @CapacitorPlugin(name = "WS1Sdk")
 public class WS1SdkPlugin extends Plugin {
+    /**
+     * Runs the SDK calls. Most of them are blocking IPC to the Hub app, and Capacitor runs the
+     * methods of every plugin on one shared thread, which they must not hold up.
+     */
+    private static final ExecutorService CALLS = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "ws1-sdk-hybrid-call");
+        t.setDaemon(true);
+        return t;
+    });
+
     private final WS1Core core = WS1Core.getInstance();
+    /** Events for which JavaScript has no listener yet. Used on Capacitor's plugin thread only. */
+    private final WS1PendingEvents pending = new WS1PendingEvents();
     private WS1EventSink sink;
 
     private interface Op {
@@ -26,9 +41,33 @@ public class WS1SdkPlugin extends Plugin {
 
     @Override
     public void load() {
-        // retainUntilConsumed=true: Capacitor keeps events until a JS listener is added.
-        sink = (eventName, data) -> notifyListeners(eventName, toJS(data), true);
+        // Events come from several threads; Capacitor's listener lists are used on its plugin
+        // thread, so they are delivered there.
+        sink = (eventName, data) -> getBridge().execute(() -> deliver(eventName, data));
         core.events().attach(sink);
+    }
+
+    /**
+     * Sends an event to the JavaScript listeners, or keeps it until the first listener for it
+     * is added (not Capacitor's retainUntilConsumed, which keeps every event without limit and
+     * would replay a lock that an unlock has since made stale).
+     */
+    private void deliver(String eventName, Map<String, Object> data) {
+        if (hasListeners(eventName)) {
+            pending.supersede(eventName);
+            notifyListeners(eventName, toJS(data), false);
+        } else {
+            pending.add(eventName, data);
+        }
+    }
+
+    @Override
+    @PluginMethod(returnType = PluginMethod.RETURN_NONE)
+    public void addListener(PluginCall call) {
+        super.addListener(call);
+        String eventName = call.getString("eventName");
+        if (eventName == null) return;
+        for (WS1PendingEvents.Event e : pending.take(eventName)) notifyListeners(eventName, toJS(e.data), false);
     }
 
     @Override
@@ -46,14 +85,17 @@ public class WS1SdkPlugin extends Plugin {
         call.reject(e.getMessage(), e.getCode().name(), e);
     }
 
+    /** Runs a call on {@link #CALLS} and rejects it with the error it throws. */
     private static void guard(PluginCall call, Op op) {
-        try {
-            op.run();
-        } catch (WS1Exception e) {
-            reject(call, e);
-        } catch (RuntimeException e) {
-            reject(call, new WS1Exception(WS1ErrorCode.SDK_ERROR, String.valueOf(e.getMessage()), e));
-        }
+        CALLS.execute(() -> {
+            try {
+                op.run();
+            } catch (WS1Exception e) {
+                reject(call, e);
+            } catch (RuntimeException e) {
+                reject(call, new WS1Exception(WS1ErrorCode.SDK_ERROR, String.valueOf(e.getMessage()), e));
+            }
+        });
     }
 
     private static void resolveValue(PluginCall call, Object value) {

@@ -12,7 +12,7 @@ export function checkVendoredRepo(androidDir) {
   const problems = [];
   const sdk = JSON.parse(fs.readFileSync(path.join(androidDir, 'ws1-sdk.json'), 'utf8'));
   const repo = path.join(androidDir, 'maven-repo');
-  const manifestPath = path.join(repo, 'ws1-vendor-manifest.json');
+  const manifestPath = path.join(repo, MANIFEST_NAME);
   if (!fs.existsSync(manifestPath)) return [`${manifestPath} is missing: run npm run vendor:android`];
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   if (manifest.version !== sdk.version) {
@@ -27,21 +27,46 @@ export function checkVendoredRepo(androidDir) {
   for (const w of manifest.warnings ?? []) {
     if (/: no \S+ file found for packaging/.test(w)) problems.push(w);
   }
+  // Names as stored on disk, compared case-sensitively: on a case-insensitive file system
+  // (macOS) two artifacts whose paths differ only in case share one directory, and npm pack
+  // would then ship only one of them.
+  const onDisk = new Set(listFiles(repo));
+  const expected = new Set([MANIFEST_NAME, '.gitkeep']);
   for (const artifact of manifest.artifacts ?? []) {
     const [group, name, version] = artifact.gav.split(':');
-    const dir = path.join(repo, ...group.split('.'), name, version);
+    const dir = [...group.split('.'), name, version].join('/');
     for (const f of artifact.files) {
-      const file = path.join(dir, f.name);
-      if (!fs.existsSync(file)) {
-        problems.push(`missing ${path.relative(repo, file)}`);
+      const rel = `${dir}/${f.name}`;
+      expected.add(rel);
+      if (!onDisk.has(rel)) {
+        const other = [...onDisk].find((p) => p.toLowerCase() === rel.toLowerCase());
+        problems.push(
+          other ? `missing ${rel} (found ${other}: vendor on a case-sensitive file system)` : `missing ${rel}`,
+        );
         continue;
       }
-      const sha = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-      if (sha !== f.sha256) problems.push(`checksum mismatch for ${path.relative(repo, file)}`);
+      const sha = crypto
+        .createHash('sha256')
+        .update(fs.readFileSync(path.join(repo, rel)))
+        .digest('hex');
+      if (sha !== f.sha256) problems.push(`checksum mismatch for ${rel}`);
     }
+  }
+  for (const rel of onDisk) {
+    if (!expected.has(rel)) problems.push(`${rel} is not in the vendor manifest`);
   }
   problems.push(...checkLock(androidDir, manifest));
   return problems;
+}
+
+const MANIFEST_NAME = 'ws1-vendor-manifest.json';
+
+/** Paths of every file under dir, relative and with '/', as the directory listing names them. */
+function listFiles(dir, prefix = '') {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    return entry.isDirectory() ? listFiles(path.join(dir, entry.name), rel) : [rel];
+  });
 }
 
 /**

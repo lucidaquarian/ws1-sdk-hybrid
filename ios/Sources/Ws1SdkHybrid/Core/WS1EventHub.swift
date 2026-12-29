@@ -4,14 +4,14 @@ import Foundation
 public typealias WS1EventSink = (_ eventName: String, _ data: [String: Any]) -> Void
 
 /// Delivers SDK events to the active sink. Events emitted while no sink is attached (for
-/// example, initSuccess before JavaScript subscribed) are kept, at most
-/// `maxPendingPerEvent` per event name, and flushed in order when a sink attaches.
+/// example, initSuccess before JavaScript subscribed) are kept, as `WS1PendingEvents` keeps
+/// them, and flushed in order when a sink attaches.
 ///
 /// Used on the main thread only.
 public final class WS1EventHub {
-    public static let maxPendingPerEvent = 20
+    public static let maxPendingPerEvent = WS1PendingEvents.maxPerEvent
 
-    private var pending: [(name: String, data: [String: Any])] = []
+    private var pending = WS1PendingEvents()
     private var sink: WS1EventSink?
     private var sinkToken: UUID?
 
@@ -22,9 +22,7 @@ public final class WS1EventHub {
         let token = UUID()
         sink = newSink
         sinkToken = token
-        let flush = pending
-        pending.removeAll()
-        for event in flush { newSink(event.name, event.data) }
+        for event in pending.takeAll() { newSink(event.name, event.data) }
         return token
     }
 
@@ -40,11 +38,6 @@ public final class WS1EventHub {
             sink(eventName, data)
             return
         }
-        let count = pending.filter { $0.name == eventName }.count
-        if count >= WS1EventHub.maxPendingPerEvent,
-           let oldest = pending.firstIndex(where: { $0.name == eventName }) {
-            pending.remove(at: oldest)
-        }
-        pending.append((eventName, data))
+        pending.add(eventName, data)
     }
 }

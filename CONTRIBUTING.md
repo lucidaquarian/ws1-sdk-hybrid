@@ -32,10 +32,10 @@ Design notes are in [docs/ASSESSMENT.md](docs/ASSESSMENT.md) and [docs/plans](do
 
 ## Releasing
 
-The `Release` workflow vendors the Android SDK, verifies it, packs the package, and optionally publishes. It runs on manual dispatch, or on pushing a `v*` tag that matches `package.json`. It needs:
+The `Release` workflow vendors the Android SDK, verifies it and packs the package in one job, then publishes the tarball from a second job that runs no project code and is the only one with npm credentials. It publishes on a pushed `v*` tag that matches `package.json`, or on a manual run on such a tag with "publish" checked. A manual run on a branch only builds the tarball. It needs:
 
 - `WS1_PACKAGES_TOKEN` (repository secret): a GitHub token with `read:packages`, used to download the Android SDK.
-- For publishing, either npm trusted publishing configured for `release.yml` and the `release` environment on npmjs.com (preferred, no token), or an `NPM_TOKEN` secret in the `release` environment.
+- For publishing, either npm trusted publishing configured for `release.yml` and the `release` environment on npmjs.com (preferred, no token), or an `NPM_TOKEN` secret in the `release` environment. Trusted publishing can only be configured once the package exists on npm, so the first version is published with `NPM_TOKEN`; that token must be allowed to create packages in the `@lucidaquarian` scope.
 
 To release:
 

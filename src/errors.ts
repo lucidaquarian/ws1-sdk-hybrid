@@ -2,6 +2,8 @@ import { WS1ErrorCode } from './definitions';
 
 const KNOWN_CODES = new Set<string>(Object.values(WS1ErrorCode));
 
+const BRAND = Symbol.for('@lucidaquarian/ws1-sdk-hybrid/WS1Error');
+
 /** Error type used to reject calls; `code` is one of {@link WS1ErrorCode}. */
 export class WS1Error extends Error {
   readonly code: WS1ErrorCode;
@@ -10,6 +12,15 @@ export class WS1Error extends Error {
     super(message);
     this.name = 'WS1Error';
     this.code = code;
+    Object.defineProperty(this, BRAND, { value: true });
+  }
+
+  /**
+   * `instanceof WS1Error` also holds for errors made by another copy of this package in the
+   * page (for example the Cordova plugin's own module and the app's bundled import).
+   */
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return typeof value === 'object' && value !== null && (value as Record<symbol, unknown>)[BRAND] === true;
   }
 }
 

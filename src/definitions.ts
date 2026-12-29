@@ -69,8 +69,8 @@ export interface WS1SdkPlugin {
    * On Android, `initFailure` is only reported when the SDK cannot start at all.
    * When the SDK blocks the app (device not enrolled, access denied), it keeps its
    * own screen in front and the promise stays pending.
-   * Events emitted before any listener was attached are buffered natively and
-   * delivered to the first listener of that event.
+   * Events emitted before any listener was attached are kept natively and
+   * delivered to the first listener of that event (see {@link addListener}).
    */
   initialize(): Promise<void>;
 
@@ -121,6 +121,12 @@ export interface WS1SdkPlugin {
   /** Android only: locks the SDK session immediately. */
   lockSession(): Promise<void>;
 
+  /**
+   * Listens for an SDK event. Events emitted while the event had no listener are
+   * delivered to its first listener: at most 20 per event, and without the ones a
+   * later opposite event made stale (`lock`/`unlock`,
+   * `stopNetworkActivity`/`resumeNetworkActivity`, `initSuccess`/`initFailure`).
+   */
   addListener<E extends WS1EventName>(eventName: E, listener: WS1EventListener<E>): Promise<WS1ListenerHandle>;
   removeAllListeners(): Promise<void>;
 }

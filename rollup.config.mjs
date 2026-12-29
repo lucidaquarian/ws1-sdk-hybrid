@@ -18,8 +18,23 @@ export default [
         sourcemap: true,
         inlineDynamicImports: true,
       },
+      {
+        // Node's ESM loader (SSR, scripts): dist/esm has extensionless imports for bundlers.
+        file: 'dist/plugin.mjs',
+        format: 'es',
+        sourcemap: true,
+        inlineDynamicImports: true,
+      },
     ],
     external: ['@capacitor/core'],
+  },
+  {
+    // `@lucidaquarian/ws1-sdk-hybrid/cordova` for require() and for Node's ESM loader.
+    input: 'dist/esm/cordova/index.js',
+    output: [
+      { file: 'dist/cordova/index.cjs', format: 'cjs', sourcemap: true },
+      { file: 'dist/cordova/index.mjs', format: 'es', sourcemap: true },
+    ],
   },
   {
     // Cordova: loaded through plugin.xml <js-module>, which wraps the file in

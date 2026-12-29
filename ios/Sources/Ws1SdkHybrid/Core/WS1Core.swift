@@ -24,6 +24,8 @@ public final class WS1Core: NSObject {
     /// The error of the last initial check, until a later check succeeds or initialize() reports it.
     private var lastInitError: WS1Error?
     private var pendingInit: [(WS1Error?) -> Void] = []
+    /// True from `controller.start()` until the SDK reports the result of that check.
+    private var checking = false
     private var documentController: UIDocumentInteractionController?
     private let loader = WS1URLLoader()
 
@@ -51,11 +53,16 @@ public final class WS1Core: NSObject {
             self, selector: #selector(applicationDidBecomeActive),
             name: UIApplication.didBecomeActiveNotification, object: nil)
         if UIApplication.shared.applicationState == .active {
-            controller.start()
+            startCheck()
         }
     }
 
     @objc private func applicationDidBecomeActive() {
+        startCheck()
+    }
+
+    private func startCheck() {
+        checking = true
         controller.start()
     }
 
@@ -93,10 +100,15 @@ public final class WS1Core: NSObject {
         if let error = lastInitError {
             lastInitError = nil
             done(error)
-            controller.start()
+            startCheck()
             return
         }
         pendingInit.append(done)
+        // A call after a failed check that earlier calls were waiting for: no check is running,
+        // so start one rather than wait for the app to become active again.
+        if !checking && UIApplication.shared.applicationState == .active {
+            startCheck()
+        }
     }
 
     public var isReady: Bool { ready }
@@ -109,6 +121,7 @@ public final class WS1Core: NSObject {
     }
 
     private func finishInitialCheck(_ error: NSError?) {
+        checking = false
         let waiting = pendingInit
         pendingInit.removeAll()
         if let error = error {

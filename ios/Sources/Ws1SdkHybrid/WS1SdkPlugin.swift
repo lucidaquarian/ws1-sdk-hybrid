@@ -17,18 +17,43 @@ public class WS1SdkPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private let core = WS1Core.shared
     private var sinkToken: UUID?
+    /// Events for which JavaScript has no listener yet. Used on the main thread only.
+    private var pending = WS1PendingEvents()
 
     override public func load() {
         NotificationCenter.default.addObserver(
             self, selector: #selector(handleOpenURL(_:)), name: .capacitorOpenURL, object: nil)
         WS1Core.onMain { [weak self] in
             guard let self = self else { return }
-            // retainUntilConsumed: Capacitor keeps events until a JavaScript listener is added.
             self.sinkToken = self.core.events.attach { [weak self] name, data in
-                self?.notifyListeners(name, data: data, retainUntilConsumed: true)
+                self?.deliver(name, data)
             }
             self.core.setUp()
         }
+    }
+
+    /// Sends an event to the JavaScript listeners, or keeps it until the first listener for it
+    /// is added (not Capacitor's retainUntilConsumed, which keeps every event without limit and
+    /// would replay a lock that an unlock has since made stale). Main thread.
+    private func deliver(_ name: String, _ data: [String: Any]) {
+        guard hasListeners(name) else {
+            pending.add(name, data)
+            return
+        }
+        // A listener added on Capacitor's queue whose waiting events are not sent yet.
+        flushPending(name)
+        pending.supersede(name)
+        notifyListeners(name, data: data)
+    }
+
+    private func flushPending(_ name: String) {
+        for data in pending.take(name) { notifyListeners(name, data: data) }
+    }
+
+    override public func addListener(_ call: CAPPluginCall) {
+        super.addListener(call)
+        guard let name = call.getString("eventName") else { return }
+        WS1Core.onMain { [weak self] in self?.flushPending(name) }
     }
 
     deinit {

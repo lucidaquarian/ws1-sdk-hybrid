@@ -140,12 +140,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Pack the plugin with the vendored SDK
+      - name: Build the plugin JS
+        if: env.HAS_WS1_TOKEN == 'true'
+        working-directory: plugin
+        run: npm ci && npm run build
+      - name: Vendor the SDK and pack the plugin
         if: env.HAS_WS1_TOKEN == 'true'
         working-directory: plugin
         env:
           WS1_GITHUB_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
-        run: npm ci && npm run build && npm run vendor:android && node scripts/check-vendored-repo.mjs && npm pack
+        run: npm run vendor:android && node scripts/check-vendored-repo.mjs && npm pack --ignore-scripts
       - name: Create a Capacitor app (the plugin's hook does the native setup)
         if: env.HAS_WS1_TOKEN == 'true'
         run: |
@@ -205,12 +209,16 @@ jobs:
         if: env.HAS_WS1_TOKEN == 'true'
         with:
           gradle-version: '8.7'
-      - name: Build the plugin JS and vendor the SDK
+      - name: Build the plugin JS
+        if: env.HAS_WS1_TOKEN == 'true'
+        working-directory: plugin
+        run: npm ci && npm run build
+      - name: Vendor the SDK
         if: env.HAS_WS1_TOKEN == 'true'
         working-directory: plugin
         env:
           WS1_GITHUB_TOKEN: ${{ secrets.WS1_PACKAGES_TOKEN }}
-        run: npm ci && npm run build && npm run vendor:android
+        run: npm run vendor:android
       - name: Create a Cordova app with the plugin
         if: env.HAS_WS1_TOKEN == 'true'
         run: |

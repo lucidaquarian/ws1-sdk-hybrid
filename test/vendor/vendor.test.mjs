@@ -235,6 +235,21 @@ describe('vendor-android-maven', () => {
         'missing com/airwatch/android/awkotlin/1.0.0/awkotlin-1.0.0.jar',
       ]),
     );
+
+    // Files the manifest does not list, and a path that exists only in another case (what a
+    // case-insensitive file system leaves of two artifacts that differ only in case).
+    fs.writeFileSync(path.join(outDir, 'com/vmware/ws1/intel/2.0.0/extra.jar'), 'x');
+    const intel = path.join(outDir, 'com/vmware/ws1/intel');
+    fs.renameSync(intel, path.join(outDir, 'com/vmware/ws1/Intel'));
+    const later = checkVendoredRepo(androidDir);
+    expect(later).toEqual(
+      expect.arrayContaining([
+        'com/vmware/ws1/Intel/2.0.0/extra.jar is not in the vendor manifest',
+        expect.stringMatching(
+          /^missing com\/vmware\/ws1\/intel\/2\.0\.0\/intel-2\.0\.0\.aar \(found com\/vmware\/ws1\/Intel\/.*case-sensitive/,
+        ),
+      ]),
+    );
   });
 
   it('refuses unsafe Maven coordinates', async () => {

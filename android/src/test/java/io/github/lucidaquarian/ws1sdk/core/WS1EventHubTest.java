@@ -45,6 +45,30 @@ public class WS1EventHubTest {
     }
 
     @Test
+    public void dropsAPendingEventWhenItsOppositeComes() {
+        WS1EventHub hub = new WS1EventHub();
+        hub.emit("initFailure");
+        hub.emit("lock");
+        hub.emit("stopNetworkActivity");
+        hub.emit("unlock");
+        hub.emit("initSuccess");
+        Recorder r = new Recorder();
+        hub.attach(r);
+        assertEquals(List.of("stopNetworkActivity{}", "unlock{}", "initSuccess{}"), r.events);
+    }
+
+    @Test
+    public void pendingEventsCanBeTakenByName() {
+        WS1PendingEvents pending = new WS1PendingEvents();
+        pending.add("lock", null);
+        pending.add("wipe", null);
+        pending.add("lock", null);
+        assertEquals(2, pending.take("lock").size());
+        assertEquals(1, pending.takeAll().size());
+        assertTrue(pending.takeAll().isEmpty());
+    }
+
+    @Test
     public void detachOnlyRemovesTheActiveSinkAndBuffersAgain() {
         WS1EventHub hub = new WS1EventHub();
         Recorder first = new Recorder();

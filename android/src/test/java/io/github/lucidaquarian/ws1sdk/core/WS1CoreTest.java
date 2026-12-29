@@ -143,17 +143,6 @@ public class WS1CoreTest {
     }
 
     @Test
-    public void initFailureRejectsPendingCalls() {
-        core.setBackend(backend);
-        Result r = initialize();
-        core.notifyInitFailure("Device not enrolled");
-        assertEquals(WS1ErrorCode.SDK_ERROR, r.error.getCode());
-        assertEquals("Device not enrolled", r.error.getMessage());
-        assertEquals(Arrays.asList("initFailure"), events);
-        assertEquals("Device not enrolled", payloads.get(0).get("reason"));
-    }
-
-    @Test
     public void startFailureIsReportedAndRetried() {
         backend.startError = new IllegalStateException("Hub not installed");
         core.setBackend(backend);
@@ -239,6 +228,23 @@ public class WS1CoreTest {
         core.notifyReady();
         assertEquals("enc(x)", core.encrypt("x"));
         assertEquals("dec(y)", core.decrypt("y"));
+    }
+
+    @Test
+    public void logoutAndWipeWaitForTheNextLogin() throws WS1Exception {
+        core.setBackend(backend);
+        core.notifyReady();
+        core.setSession(new FakeSession());
+        core.logout();
+        assertFalse(core.isReady());
+        assertEquals(WS1ErrorCode.NOT_INITIALIZED, codeOf(() -> core.encrypt("x")));
+        Result r = initialize();
+        assertEquals(0, r.calls);
+        core.notifyReady();
+        assertTrue(r.success);
+        core.emitWipe();
+        assertFalse(core.isReady());
+        assertEquals(Arrays.asList("initSuccess", "initSuccess", "wipe"), events);
     }
 
     @Test
