@@ -384,7 +384,7 @@ If no source is usable, the build stops with these instructions instead of a bar
 | `ws1.pluginDir` | `WS1_PLUGIN_DIR` | Cordova: location of the installed plugin, if not in `plugins/` or `node_modules/` |
 | `ws1.filterRepositories` | | `false` lets the SDK repositories serve any group (default `true`, see below) |
 
-Run `./gradlew ws1Info` (Capacitor: `./gradlew :ws1-sdk-hybrid:ws1Info`) to see which source is used. The SDK coordinates are in [android/ws1-sdk.json](https://github.com/lucidaquarian/ws1-sdk-hybrid/blob/master/android/ws1-sdk.json).
+Run `./gradlew ws1Info` (Capacitor: `./gradlew :lucidaquarian-ws1-sdk-hybrid:ws1Info`) to see which source is used. The SDK coordinates are in [android/ws1-sdk.json](https://github.com/lucidaquarian/ws1-sdk-hybrid/blob/master/android/ws1-sdk.json).
 
 **Integrity.**
 

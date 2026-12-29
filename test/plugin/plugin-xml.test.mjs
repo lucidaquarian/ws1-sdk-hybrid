@@ -128,6 +128,15 @@ describe('Swift package and podspec', () => {
     expect(read('LucidaquarianWs1SdkHybrid.podspec')).toContain("s.name = 'LucidaquarianWs1SdkHybrid'");
   });
 
+  it('declare every target that a product names', () => {
+    const swift = read('Package.swift');
+    const targets = [...swift.matchAll(/\.target\(\s*name: "([^"]+)"/g)].map((m) => m[1]);
+    expect(targets).toEqual(['Ws1SdkHybrid']);
+    for (const [, list] of swift.matchAll(/\.library\([^)]*targets: \[([^\]]*)\]/g)) {
+      for (const [, name] of list.matchAll(/"([^"]+)"/g)) expect(targets).toContain(name);
+    }
+  });
+
   it('use the same SDK version everywhere', () => {
     // Pinned exactly, as the pods are: another SDK release can change the API.
     const spm = /iOS-WorkspaceONE-SDK\.git", exact: "([\d.]+)"/.exec(read('Package.swift'))[1];

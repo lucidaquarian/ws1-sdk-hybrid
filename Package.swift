@@ -16,7 +16,7 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "LucidaquarianWs1SdkHybrid",
+            name: "Ws1SdkHybrid",
             dependencies: [
                 .product(name: "Capacitor", package: "capacitor-swift-pm"),
                 .product(name: "AWSDK", package: "iOS-WorkspaceONE-SDK"),
